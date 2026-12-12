@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -80,6 +81,16 @@ func parseBPMRange(s string) (lo, hi float64, err error) {
 	return lo, hi, nil
 }
 
+// browseRootDefaults describes, for the --browse-root help, the roots the web
+// UI's file browser offers on goos without the flag (systemRoots in api).
+func browseRootDefaults(goos string) string {
+	disks := "/media, /mnt, /run/media"
+	if goos == "windows" {
+		disks = "every drive"
+	}
+	return "--music-dir, your home, " + disks
+}
+
 func parseFlags() Config {
 	var cfg Config
 	var deviceNum int
@@ -87,7 +98,7 @@ func parseFlags() Config {
 
 	flag.StringVar(&cfg.Interface, "interface", "", "network interface to use (required for serving)")
 	flag.StringVar(&cfg.MusicDir, "music-dir", "", "path to music directory to scan at startup (optional: omit for library mode and add tracks via the API; required with --generate)")
-	flag.Var((*stringSlice)(&cfg.BrowseRoots), "browse-root", "extra root directory the web UI's 'add files/folders' browser may reach (repeatable). Added to the defaults: --music-dir, your home, /media, /mnt, /run/media")
+	flag.Var((*stringSlice)(&cfg.BrowseRoots), "browse-root", "extra root directory the web UI's 'add files/folders' browser may reach (repeatable). Added to the defaults: "+browseRootDefaults(runtime.GOOS))
 	flag.IntVar(&deviceNum, "device-number", 0, "device number (default: 17 for rekordbox, 3 for cdj)")
 	flag.StringVar(&cfg.DeviceName, "device-name", "", "device name broadcast to CDJs")
 	flag.StringVar(&mode, "mode", "rekordbox", "emulation mode: rekordbox or cdj")
