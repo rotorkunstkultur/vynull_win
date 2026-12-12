@@ -614,29 +614,35 @@ func (l *Library) TrackByPath(path string) *Track {
 // changed and a slice of (old, new) pairs so the caller can rename
 // path-keyed caches (analysis .gob files in particular).
 func (l *Library) RemapPaths(from, to string) (int, [][2]string) {
-	return l.rewritePaths(func(path string) string {
-		if !strings.HasPrefix(pathKey(path), pathKey(from)) {
-			return path
+	return l.rewritePaths(func(t *Track) string {
+		if !strings.HasPrefix(pathKey(t.FilePath), pathKey(from)) {
+			return t.FilePath
 		}
-		return to + path[len(from):]
+		return to + t.FilePath[len(from):]
 	})
 }
 
 // RemapImported is the remap an import runs over the tracks already in the
-// library. Unlike RemapPaths it leaves alone those the remap has already moved
-// (see PathRemap.Apply).
-func (l *Library) RemapImported(r PathRemap) (int, [][2]string) {
-	return l.rewritePaths(r.Apply)
+// library. Unlike RemapPaths it leaves alone those the remap has already moved:
+// the ones in placed, which the import itself stored at their remapped path,
+// and the ones PathRemap.Apply recognizes.
+func (l *Library) RemapImported(r PathRemap, placed map[uint32]bool) (int, [][2]string) {
+	return l.rewritePaths(func(t *Track) string {
+		if placed[t.ID] {
+			return t.FilePath
+		}
+		return r.Apply(t.FilePath)
+	})
 }
 
 // rewritePaths stores rewrite(FilePath) on every track it changes.
-func (l *Library) rewritePaths(rewrite func(string) string) (int, [][2]string) {
+func (l *Library) rewritePaths(rewrite func(*Track) string) (int, [][2]string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	var changes [][2]string
 	for _, t := range l.tracks {
 		old := t.FilePath
-		if path := rewrite(old); path != old {
+		if path := rewrite(t); path != old {
 			l.unindexLocked(l.byPath, pathKey(old), t)
 			t.FilePath = path
 			l.indexLocked(l.byPath, pathKey(t.FilePath), t)

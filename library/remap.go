@@ -26,12 +26,17 @@ func (r PathRemap) Apply(path string) string {
 
 // importMatch finds the track an import entry updates, and the path the entry
 // gets if it is a new track. read is the path as the source collection has it;
-// a track still stored under it (imported without the remap) matches too.
-func (l *Library) importMatch(read string, remap PathRemap) (*Track, string) {
-	path := remap.Apply(read)
-	t := l.TrackByPath(path)
+// a track still stored under it (imported without the remap) matches too, and
+// is reported as unmoved. placed holds the tracks this import has already put
+// at their remapped path: such a track belongs to another entry, even if that
+// path is the one read here.
+func (l *Library) importMatch(read string, remap PathRemap, placed map[uint32]bool) (t *Track, path string, unmoved bool) {
+	path = remap.Apply(read)
+	t = l.TrackByPath(path)
 	if t == nil && path != read {
-		t = l.TrackByPath(read)
+		if old := l.TrackByPath(read); old != nil && !placed[old.ID] {
+			return old, path, true
+		}
 	}
-	return t, path
+	return t, path, false
 }

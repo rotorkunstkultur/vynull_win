@@ -153,6 +153,7 @@ func importTraktorNML(lib *Library, nmlPath string, remap PathRemap) (*ImportBun
 	// with Traktor's "/:" separators) rather than a numeric ID, so index by it.
 	idMap := make(map[string]uint32, len(doc.Collection.Tracks))
 	var cues []ImportedCue
+	placed := map[uint32]bool{}
 	for i := range doc.Collection.Tracks {
 		t := &doc.Collection.Tracks[i]
 		path := traktorLocationToPath(t.Location)
@@ -161,7 +162,7 @@ func importTraktorNML(lib *Library, nmlPath string, remap PathRemap) (*ImportBun
 			res.TracksSkipped++
 			continue
 		}
-		existing, path := lib.importMatch(path, remap)
+		existing, path, unmoved := lib.importMatch(path, remap, placed)
 		track := traktorEntryToLibrary(t, path)
 
 		var id uint32
@@ -172,6 +173,9 @@ func importTraktorNML(lib *Library, nmlPath string, remap PathRemap) (*ImportBun
 		} else {
 			id = lib.AddTrackBulk(track)
 			res.TracksAdded++
+		}
+		if !unmoved {
+			placed[id] = true
 		}
 		idMap[traktorLocationKey(t.Location)] = id
 		cues = append(cues, traktorCues(id, t.Cues)...)
@@ -185,7 +189,7 @@ func importTraktorNML(lib *Library, nmlPath string, remap PathRemap) (*ImportBun
 	res.PlaylistsTotal = countTraktorPlaylists(doc.Playlists.Root.Subnodes)
 
 	lib.FinalizeBulk()
-	return &ImportBundle{Result: res, Playlists: imports, Cues: cues}, nil
+	return &ImportBundle{Result: res, Playlists: imports, Cues: cues, Placed: placed}, nil
 }
 
 // traktorCues converts a track's CUE_V2 markers to the neutral ImportedCue

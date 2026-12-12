@@ -286,6 +286,7 @@ func importMasterDBDump(lib *Library, dump *MasterDBDump, remap PathRemap) (*Imp
 	idMap := make(map[string]uint32, len(dump.Tracks)) // rekordbox ContentID → library Track.ID
 	var colors []ColorImport
 	var assets []ImportedAsset
+	placed := map[uint32]bool{}
 	for _, t := range dump.Tracks {
 		path := t.FilePath
 		if path != "" && t.FileName != "" && !strings.HasSuffix(path, t.FileName) {
@@ -296,7 +297,7 @@ func importMasterDBDump(lib *Library, dump *MasterDBDump, remap PathRemap) (*Imp
 			res.TracksSkipped++
 			continue
 		}
-		existing, path := lib.importMatch(path, remap)
+		existing, path, unmoved := lib.importMatch(path, remap, placed)
 		track := masterDBToLibrary(&t, path)
 		var id uint32
 		if existing != nil {
@@ -306,6 +307,9 @@ func importMasterDBDump(lib *Library, dump *MasterDBDump, remap PathRemap) (*Imp
 		} else {
 			id = lib.AddTrackBulk(track)
 			res.TracksAdded++
+		}
+		if !unmoved {
+			placed[id] = true
 		}
 		if t.ID != "" {
 			idMap[t.ID] = id
@@ -451,7 +455,7 @@ func importMasterDBDump(lib *Library, dump *MasterDBDump, remap PathRemap) (*Imp
 	lib.FinalizeBulk()
 	return &ImportBundle{Result: res, Playlists: playlists, Tags: tags, TagCategories: tagCategories, Colors: colors, Assets: assets, Cues: cues,
 		Sorts: importSorts(dump.Sorts), Categories: importCategories(dump.Categories),
-		ColorNames: importColorNames(dump.ColorNames)}, nil
+		ColorNames: importColorNames(dump.ColorNames), Placed: placed}, nil
 }
 
 // masterDBPlaylistTree turns the flat djmdPlaylist rows into a nested

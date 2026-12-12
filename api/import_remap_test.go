@@ -87,5 +87,41 @@ func TestImportTwiceWithRemapKeepsTracks(t *testing.T) {
 	}
 }
 
+// A remap to a parent of its own prefix applies once: the imported
+// ".../sub/sub/a.mp3" becomes ".../sub/a.mp3", not ".../a.mp3".
+func TestImportWithRemapToParentAppliesOnce(t *testing.T) {
+	source := filepath.Join(t.TempDir(), "collection.nml")
+	nml := `<NML VERSION="19"><COLLECTION ENTRIES="2">
+<ENTRY TITLE="Deep"><LOCATION DIR="/:Music/:sub/:sub/:" FILE="a.mp3"></LOCATION></ENTRY>
+<ENTRY TITLE="Shallow"><LOCATION DIR="/:Music/:sub/:" FILE="a.mp3"></LOCATION></ENTRY>
+</COLLECTION></NML>`
+	if err := os.WriteFile(source, []byte(nml), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{Library: library.New()}
+	want := map[string]string{"Deep": "/Music/sub/a.mp3", "Shallow": "/Music/a.mp3"}
+	ids := map[string]uint32{}
+	for i := range 3 {
+		body, _ := json.Marshal(map[string]string{"path": source, "remap_from": "/Music/sub/", "remap_to": "/Music/"})
+		w := httptest.NewRecorder()
+		s.handleImportRekordbox(w, httptest.NewRequest(http.MethodPost, "/api/import/rekordbox", strings.NewReader(string(body))))
+		if w.Code != http.StatusOK {
+			t.Fatalf("import: %d %s", w.Code, w.Body)
+		}
+		if n := len(s.Library.Tracks()); n != len(want) {
+			t.Fatalf("import %d: %d tracks, want %d", i+1, n, len(want))
+		}
+		for _, tr := range s.Library.Tracks() {
+			if got := filepath.ToSlash(tr.FilePath); got != want[tr.Title] {
+				t.Errorf("import %d: %s at %q, want %q", i+1, tr.Title, got, want[tr.Title])
+			}
+			if id, ok := ids[tr.Title]; ok && id != tr.ID {
+				t.Errorf("import %d: %s has ID %d, was %d", i+1, tr.Title, tr.ID, id)
+			}
+			ids[tr.Title] = tr.ID
+		}
+	}
+}
+
 // pathTail is what follows the remapped prefix from in the test's "Z:/Old/x".
 func pathTail(from string) string { return strings.TrimPrefix("Z:/Old/", from) }

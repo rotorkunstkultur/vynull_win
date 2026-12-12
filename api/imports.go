@@ -228,7 +228,7 @@ func (s *Server) applyImportBundle(w http.ResponseWriter, bundle *library.Import
 	// The importer remapped what it read; this covers the tracks already in
 	// the library that have the matching prefix.
 	if remap != (library.PathRemap{}) {
-		n, _ := s.Library.RemapImported(remap)
+		n, _ := s.Library.RemapImported(remap, bundle.Placed)
 		dlog.Infof("import: remapped %d other track paths %q -> %q", n, remap.From, remap.To)
 	}
 

@@ -226,6 +226,7 @@ func importRekordboxXML(lib *Library, xmlPath string, remap PathRemap) (*ImportB
 	idMap := make(map[string]uint32, len(doc.Collection.Tracks))
 	tagTracks := map[string][]uint32{} // tag name → library track IDs
 	var colors []ColorImport
+	placed := map[uint32]bool{}
 	for _, t := range doc.Collection.Tracks {
 		path, err := locationToPath(t.Location)
 		if err != nil {
@@ -233,7 +234,7 @@ func importRekordboxXML(lib *Library, xmlPath string, remap PathRemap) (*ImportB
 			res.TracksSkipped++
 			continue
 		}
-		existing, path := lib.importMatch(path, remap)
+		existing, path, unmoved := lib.importMatch(path, remap, placed)
 		track := xmlTrackToLibrary(&t, path)
 
 		// MyTags ride inside the Comments field when the user enabled
@@ -250,6 +251,9 @@ func importRekordboxXML(lib *Library, xmlPath string, remap PathRemap) (*ImportB
 		} else {
 			id = lib.AddTrackBulk(track)
 			res.TracksAdded++
+		}
+		if !unmoved {
+			placed[id] = true
 		}
 		if t.TrackID != "" {
 			idMap[t.TrackID] = id
@@ -274,7 +278,7 @@ func importRekordboxXML(lib *Library, xmlPath string, remap PathRemap) (*ImportB
 	}
 	res.TagsTotal = len(tags)
 	lib.FinalizeBulk()
-	return &ImportBundle{Result: res, Playlists: imports, Tags: tags, Colors: colors}, nil
+	return &ImportBundle{Result: res, Playlists: imports, Tags: tags, Colors: colors, Placed: placed}, nil
 }
 
 // locationToPath converts a rekordbox XML Location ("file://localhost/...")
