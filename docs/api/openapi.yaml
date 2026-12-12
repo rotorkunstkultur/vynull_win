@@ -1119,6 +1119,7 @@ components:
         TracksAdded: { type: integer }
         TracksUpdated: { type: integer }
         TracksSkipped: { type: integer }
+        SmartPlaylistsSkipped: { type: array, nullable: true, items: { type: string }, description: 'Smart playlists left out of a Traktor import, each as "Folder/Name". null when none.' }
         PlaylistsTotal: { type: integer }
         TagsTotal: { type: integer }
         ArtworkImported: { type: integer }

@@ -64,6 +64,7 @@ The live state of an item (ready, in progress, waiting for a person) is on its i
 | W4.13 | #66 | Traktor smart playlists import as empty playlists (`library/import_traktor.go`) | done | A smart list is either evaluated or reported as skipped; test added |
 | W4.16 | #67 | A quoted import path from Explorer's "Copy as path" is not found (`api/imports.go`) | done | Test imports a quoted path |
 | W4.17 | #68 | Find Traktor's `collection.nml` automatically (`api/import_detect.go`) | done | The dialog offers the newest collection.nml on Windows |
+| W4.23 | #82 | Web import summary does not list skipped Traktor smart playlists (`api/web/js/smart-playlists.js`) | done | The summary after an import says which smart playlists were skipped |
 
 ## M5: Hardware validation and release
 
