@@ -1,0 +1,7 @@
+# 2026-12-12: Windows Firewall rules
+
+- **Items:** W5.3 (#23)
+- **Did:** added `scripts/windows-firewall.ps1`, an interactive script that lists, deletes and adds the rules for `vynull.exe`, and rewrote the README's Firewall section: the script, the one rule, and first-run behaviour.
+- **Verified:** Linux `go build`, `go vet`, `go test ./...`, `gofmt -l .`; `GOOS=windows go build ./...`. On the Windows 10 host from WSL, not elevated: the script parses in Windows PowerShell 5.1, stops at its administrator check, and `New-NetFirewallRule` has the parameters used. A copy with that check forced, with stand-in functions for the firewall cmdlets and `Read-Host`, took the expected path with and without existing rules, answering yes and no. Without elevation Windows refuses `Get-NetFirewallApplicationFilter`.
+- **Not verified:** nothing on real decks. No firewall rule was created, changed or removed, so the script has never run elevated against the real cmdlets, and the rule is untested against a deck or another machine. First-run behaviour comes from search excerpts of Microsoft's "Windows Firewall rules" page, not from a run of `vynull.exe`; the page itself was not fetched, and a localized copy seen in the search says non-administrators get no prompt, where the README follows the English excerpt (blocking rules are made).
+- **Next:** on hardware, run the script elevated, check a deck connects, and observe the first-run prompt without the rule (#23 stays open for this).
