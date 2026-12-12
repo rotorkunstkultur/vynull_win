@@ -127,18 +127,40 @@ down, type `curl.exe`: in Windows PowerShell, `curl` is another command.
 
 ### Firewall
 
-Windows Defender Firewall has to let the decks reach Vynull. In an
-administrator PowerShell, allow the program from the local subnet, with the
-path of your `vynull.exe`:
+Windows Defender Firewall has to let the decks reach Vynull. Set the rule up
+before the first run. In an administrator PowerShell, in the source directory:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\windows-firewall.ps1 -Path .\vynull.exe
+```
+
+The script lists the rules that already concern the program and asks before it
+deletes or adds any. `-ExecutionPolicy Bypass` lets this one run start a script
+that Windows would otherwise refuse.
+
+#### The rule
+
+One rule is needed:
+
+| Setting | Value |
+|---------|-------|
+| Name | `Vynull` |
+| Direction, action | Inbound, allow |
+| Program | the full path of `vynull.exe` |
+| Protocol, ports | any |
+| Profiles | all (Domain, Private, Public) |
+| Remote address | local subnet |
+
+To add it by hand instead, with the path of your `vynull.exe`:
 
 ```powershell
 New-NetFirewallRule -DisplayName "Vynull" -Direction Inbound -Action Allow `
   -Program "C:\path\to\vynull.exe" -Profile Any -RemoteAddress LocalSubnet
 ```
 
-`-Profile Any` covers a direct link to the decks, which Windows usually treats
-as a public network. A rule for the program is simpler than rules for ports,
-because the database server also listens on a port picked at each start:
+All profiles, because Windows usually treats a direct link to the decks as a
+public network. A rule for the program rather than for ports, because the
+database server also listens on a port picked at each start:
 
 | Purpose | Inbound ports |
 |---------|---------------|
@@ -148,13 +170,28 @@ because the database server also listens on a port picked at each start:
 | CDJ mode only | UDP 111 |
 | Web UI from another device | TCP 9443 (only with `--listen 0.0.0.0:9443`) |
 
-If you dismissed a firewall prompt for `vynull.exe` earlier, Windows may have
-saved a blocking rule, which wins over the rule above. This lists the rules
-for the program; delete any whose action is `Block`:
+The rule belongs to that path: after moving `vynull.exe`, run the script again.
+`Remove-NetFirewallRule -DisplayName "Vynull"` removes it. The web UI on its
+default address, `127.0.0.1`, needs no rule.
 
-```powershell
-Get-NetFirewallApplicationFilter -Program "C:\path\to\vynull.exe" | Get-NetFirewallRule
-```
+#### First run without the rule
+
+This follows Microsoft's description of
+[Windows Firewall rules](https://learn.microsoft.com/windows/security/operating-system-security/network-security/windows-firewall/rules)
+and has not been tried with Vynull:
+
+- The first time a program with no rule listens on the network, Windows asks
+  whether to allow it.
+- Answering no or cancelling leaves rules that block the program. Windows then
+  does not ask again.
+- For a user who is not an administrator, the blocking rules are made whatever
+  the answer.
+- A blocking rule wins over an allow rule, so it has to be deleted. The script
+  offers to.
+
+An allow answer from that prompt may also cover only some profiles, and so miss
+a direct link to the decks. If Vynull starts but no deck sees it, run the
+script.
 
 ### CDJ mode
 
