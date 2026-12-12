@@ -125,7 +125,7 @@ func (traktorImporter) Import(lib *Library, o ImportOptions) (*ImportBundle, err
 	if !o.WantTracks {
 		return &ImportBundle{}, nil
 	}
-	return ImportTraktorNML(lib, o.Path)
+	return importTraktorNML(lib, o.Path, o.Remap)
 }
 
 // ImportTraktorNML imports a Traktor collection.nml. Cues (hot cues, memory
@@ -133,6 +133,10 @@ func (traktorImporter) Import(lib *Library, o ImportOptions) (*ImportBundle, err
 // the api/imports.go applier already consumes; Traktor has no MyTags or
 // per-track colours, so the bundle's Tags/Colors are always nil.
 func ImportTraktorNML(lib *Library, nmlPath string) (*ImportBundle, error) {
+	return importTraktorNML(lib, nmlPath, PathRemap{})
+}
+
+func importTraktorNML(lib *Library, nmlPath string, remap PathRemap) (*ImportBundle, error) {
 	data, err := os.ReadFile(nmlPath)
 	if err != nil {
 		return nil, fmt.Errorf("read nml: %w", err)
@@ -149,6 +153,14 @@ func ImportTraktorNML(lib *Library, nmlPath string) (*ImportBundle, error) {
 	// with Traktor's "/:" separators) rather than a numeric ID, so index by it.
 	idMap := make(map[string]uint32, len(doc.Collection.Tracks))
 	var cues []ImportedCue
+	var read []string
+	for _, t := range doc.Collection.Tracks {
+		if path := traktorLocationToPath(t.Location); path != "" {
+			read = append(read, path)
+		}
+	}
+	lib.moveImported(read, remap)
+	placed := map[uint32]bool{}
 	for i := range doc.Collection.Tracks {
 		t := &doc.Collection.Tracks[i]
 		path := traktorLocationToPath(t.Location)
@@ -157,6 +169,7 @@ func ImportTraktorNML(lib *Library, nmlPath string) (*ImportBundle, error) {
 			res.TracksSkipped++
 			continue
 		}
+		path = remap.Apply(path)
 		track := traktorEntryToLibrary(t, path)
 
 		existing := lib.TrackByPath(path)
@@ -169,6 +182,7 @@ func ImportTraktorNML(lib *Library, nmlPath string) (*ImportBundle, error) {
 			id = lib.AddTrackBulk(track)
 			res.TracksAdded++
 		}
+		placed[id] = true
 		idMap[traktorLocationKey(t.Location)] = id
 		cues = append(cues, traktorCues(id, t.Cues)...)
 	}
@@ -181,7 +195,7 @@ func ImportTraktorNML(lib *Library, nmlPath string) (*ImportBundle, error) {
 	res.PlaylistsTotal = countTraktorPlaylists(doc.Playlists.Root.Subnodes)
 
 	lib.FinalizeBulk()
-	return &ImportBundle{Result: res, Playlists: imports, Cues: cues}, nil
+	return &ImportBundle{Result: res, Playlists: imports, Cues: cues, Placed: placed}, nil
 }
 
 // traktorCues converts a track's CUE_V2 markers to the neutral ImportedCue

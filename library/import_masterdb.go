@@ -261,11 +261,15 @@ func (t MasterDBTag) isCategory() bool { return t.IsCategory || t.ParentID == "r
 // and cues, plus Assets carrying each track's ANLZ + artwork paths (relative to
 // the backup's share/ root) for the caller to import.
 func ImportRekordboxMasterDB(lib *Library, dbPath, key string) (*ImportBundle, error) {
+	return importRekordboxMasterDB(lib, dbPath, key, PathRemap{})
+}
+
+func importRekordboxMasterDB(lib *Library, dbPath, key string, remap PathRemap) (*ImportBundle, error) {
 	dump, err := runMasterDBDump(dbPath, key)
 	if err != nil {
 		return nil, err
 	}
-	return ImportMasterDBDump(lib, dump)
+	return importMasterDBDump(lib, dump, remap)
 }
 
 // ImportMasterDBDump builds the library from an already-decoded master.db dump
@@ -274,20 +278,40 @@ func ImportRekordboxMasterDB(lib *Library, dbPath, key string) (*ImportBundle, e
 // conformance server loading a --fixture-json — can reuse it without re-running
 // the Python helper.
 func ImportMasterDBDump(lib *Library, dump *MasterDBDump) (*ImportBundle, error) {
+	return importMasterDBDump(lib, dump, PathRemap{})
+}
+
+// path is the track's file path as the dump has it: FilePath, with FileName
+// appended when that is only the folder.
+func (t masterDBTrack) path() string {
+	path := t.FilePath
+	if path != "" && t.FileName != "" && !strings.HasSuffix(path, t.FileName) {
+		path = filepath.Join(path, t.FileName)
+	}
+	return path
+}
+
+func importMasterDBDump(lib *Library, dump *MasterDBDump, remap PathRemap) (*ImportBundle, error) {
 	res := &ImportResult{TracksTotal: len(dump.Tracks)}
 	idMap := make(map[string]uint32, len(dump.Tracks)) // rekordbox ContentID → library Track.ID
 	var colors []ColorImport
 	var assets []ImportedAsset
+	var read []string
 	for _, t := range dump.Tracks {
-		path := t.FilePath
-		if path != "" && t.FileName != "" && !strings.HasSuffix(path, t.FileName) {
-			path = filepath.Join(path, t.FileName)
+		if path := t.path(); path != "" {
+			read = append(read, path)
 		}
+	}
+	lib.moveImported(read, remap)
+	placed := map[uint32]bool{}
+	for _, t := range dump.Tracks {
+		path := t.path()
 		if path == "" {
 			res.Errors = append(res.Errors, fmt.Sprintf("track %q: empty file_path", t.Title))
 			res.TracksSkipped++
 			continue
 		}
+		path = remap.Apply(path)
 		track := masterDBToLibrary(&t, path)
 		existing := lib.TrackByPath(path)
 		var id uint32
@@ -299,6 +323,7 @@ func ImportMasterDBDump(lib *Library, dump *MasterDBDump) (*ImportBundle, error)
 			id = lib.AddTrackBulk(track)
 			res.TracksAdded++
 		}
+		placed[id] = true
 		if t.ID != "" {
 			idMap[t.ID] = id
 		}
@@ -443,7 +468,7 @@ func ImportMasterDBDump(lib *Library, dump *MasterDBDump) (*ImportBundle, error)
 	lib.FinalizeBulk()
 	return &ImportBundle{Result: res, Playlists: playlists, Tags: tags, TagCategories: tagCategories, Colors: colors, Assets: assets, Cues: cues,
 		Sorts: importSorts(dump.Sorts), Categories: importCategories(dump.Categories),
-		ColorNames: importColorNames(dump.ColorNames)}, nil
+		ColorNames: importColorNames(dump.ColorNames), Placed: placed}, nil
 }
 
 // masterDBPlaylistTree turns the flat djmdPlaylist rows into a nested

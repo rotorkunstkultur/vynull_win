@@ -36,6 +36,9 @@ type ImportBundle struct {
 	// blobs. Both are empty when the format carries no such assets.
 	ShareRoot   string
 	SettingsDir string
+	// Placed holds the tracks the import stored at their remapped path, which
+	// the remap over the rest of the library must not move again.
+	Placed map[uint32]bool
 	// Cleanup releases any transient resources the import created (the backup-zip
 	// temp dir). The caller MUST defer it, after the apply pipeline has read
 	// ShareRoot/SettingsDir. Nil when there is nothing to release.
@@ -52,7 +55,9 @@ type ImportOptions struct {
 	Key          string
 	WantTracks   bool
 	WantSettings bool
-	Progress     func(msg string)
+	// Remap rewrites the source's path prefix on every imported track.
+	Remap    PathRemap
+	Progress func(msg string)
 }
 
 func (o ImportOptions) note(msg string) {
