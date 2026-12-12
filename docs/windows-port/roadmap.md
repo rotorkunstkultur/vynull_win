@@ -62,6 +62,7 @@ The live state of an item (ready, in progress, waiting for a person) is on its i
 | W4.11 | #64 | Traktor import does not understand Open Key values (`8m`, `1d`) | done | Test imports Open Key values and gets the right key |
 | W4.12 | #65 | Remap and dedup ignore case in Windows drive paths (`library/index.go`, `pathKey`) | done | Test matches a drive path in another casing for remap and dedup |
 | W4.16 | #67 | A quoted import path from Explorer's "Copy as path" is not found (`api/imports.go`) | done | Test imports a quoted path |
+| W4.17 | #68 | Find Traktor's `collection.nml` automatically (`api/import_detect.go`) | done | The dialog offers the newest collection.nml on Windows |
 
 ## M5: Hardware validation and release
 

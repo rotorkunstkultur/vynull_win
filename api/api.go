@@ -121,6 +121,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/export/preview", s.handleExportPreview)
 	mux.HandleFunc("/api/import/rekordbox", s.handleImportRekordbox)
 	mux.HandleFunc("/api/import/status", s.handleImportStatus)
+	mux.HandleFunc("/api/import/detect", s.handleImportDetect)
 	mux.HandleFunc("/api/library/remap-paths", s.handleRemapPaths)
 	mux.HandleFunc("/api/load", s.handleLoadTrack)
 

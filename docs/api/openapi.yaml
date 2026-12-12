@@ -599,6 +599,12 @@ paths:
       summary: Progress of the current import.
       responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { active: {type: boolean}, phase: {type: string}, done: {type: integer}, total: {type: integer} } } } } } }
 
+  /api/import/detect:
+    get:
+      tags: [Import / Export]
+      summary: Collections found in their usual places on the server's machine (Windows only).
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { nml: {type: string, description: "Newest Traktor collection.nml, or empty."} } } } } } }
+
   /api/export/preview:
     get:
       tags: [Import / Export]
