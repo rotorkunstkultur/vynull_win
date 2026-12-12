@@ -95,17 +95,24 @@ func TestCueAPIKeepsLabelsOnDisk(t *testing.T) {
 func TestCueAPIFailedDiskWritesAreNotAcknowledgedAndExplicitRetryWorks(t *testing.T) {
 	base := t.TempDir()
 	dir := filepath.Join(base, "cues")
-	backup := filepath.Join(base, "backup")
+	cueFile := filepath.Join(dir, "cues_7.json")
+	backup := filepath.Join(base, "backup.json")
 	store := dbserver.NewCueStore(dir)
 	defer store.Close()
 	s := &Server{Cues: &CueStoreAdapter{Store: store}}
 	body := `{"number":1,"type":"cue","time_ms":125,"loop_ms":-1}`
 	for _, method := range []string{"POST", "DELETE"} {
-		// Break the parent path without depending on root/permission semantics.
-		if err := os.Rename(dir, backup); err != nil {
-			t.Fatal(err)
+		// A non-empty directory in the cue file's place can be neither
+		// replaced nor removed, whatever the OS and the user's permissions.
+		// Blocking the parent instead would not fail a delete on Windows,
+		// which reports the file under it as not existing.
+		saved := method == "DELETE"
+		if saved {
+			if err := os.Rename(cueFile, backup); err != nil {
+				t.Fatal(err)
+			}
 		}
-		if err := os.WriteFile(dir, []byte("blocked"), 0600); err != nil {
+		if err := os.MkdirAll(filepath.Join(cueFile, "blocker"), 0700); err != nil {
 			t.Fatal(err)
 		}
 		path := "/api/tracks/7/cues"
@@ -116,11 +123,13 @@ func TestCueAPIFailedDiskWritesAreNotAcknowledgedAndExplicitRetryWorks(t *testin
 		if response.Code != 500 || !strings.Contains(response.Body.String(), "disk persistence failed") {
 			t.Fatalf("false success: %d %s", response.Code, response.Body.String())
 		}
-		if err := os.Remove(dir); err != nil {
+		if err := os.RemoveAll(cueFile); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Rename(backup, dir); err != nil {
-			t.Fatal(err)
+		if saved {
+			if err := os.Rename(backup, cueFile); err != nil {
+				t.Fatal(err)
+			}
 		}
 		requirePersisted(t, cueRequest(s, method, path, body))
 		reloaded := dbserver.NewCueStore(dir)
