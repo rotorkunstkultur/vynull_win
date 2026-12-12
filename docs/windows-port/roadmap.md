@@ -11,7 +11,7 @@ The live state of an item (ready, in progress, waiting for a person) is on its i
 | ID | Issue | Item | Status | Done when |
 |---|---|---|---|---|
 | W0.1 | – | Remotes: `origin` = fork, `upstream` = original | done | `git remote -v` shows both |
-| W0.2 | #1 | CI job on `windows-latest`: build, vet, test (`.github/workflows/ci.yml`) | todo | Job runs on every push; failures visible |
+| W0.2 | #1 | CI job on `windows-latest`: build, vet, test (`.github/workflows/ci.yml`) | done | Job runs on every push; failures visible |
 | W0.3 | #2 | Decide: send fixes upstream as PRs, or keep fork-only | todo | Decision recorded in foundation.md |
 
 ## M1: Track loading (the blocker)
