@@ -66,8 +66,7 @@ func TestRelinkUpdatesPathIndex(t *testing.T) {
 	lib := library.New()
 	lib.AddTrack(&library.Track{ID: 1, FilePath: oldPath, FileType: "mp3"})
 	s := &Server{Library: lib}
-	rec := httptest.NewRecorder()
-	s.handleTrackPath(rec, httptest.NewRequest(http.MethodPut, "/api/tracks/1/path", strings.NewReader(`{"path":"`+newPath+`"}`)))
+	rec := putTrackPath(s, newPath)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
