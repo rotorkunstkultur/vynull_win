@@ -19,6 +19,7 @@ import (
 func TestHistoryPlaylistAppend(t *testing.T) {
 	dir := t.TempDir()
 	ps := api.NewPlaylistStore(dir)
+	t.Cleanup(func() { ps.Close() }) // write before the temp dir is removed
 
 	day1 := time.Date(2026, 5, 20, 12, 0, 0, 0, time.UTC)
 	day2 := day1.AddDate(0, 0, 1)
@@ -90,6 +91,7 @@ func TestHistoryPlaylistAppend(t *testing.T) {
 // regular playlist of the list's tracks, in order.
 func TestPlaylistSourceCreatePlaylist(t *testing.T) {
 	ps := api.NewPlaylistStore(t.TempDir())
+	t.Cleanup(func() { ps.Close() }) // write before the temp dir is removed
 	src := playlistSource{ps: ps}
 	if err := src.CreatePlaylist("TAG LIST", 0, []uint32{3, 1, 2}); err != nil {
 		t.Fatal(err)

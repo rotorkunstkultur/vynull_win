@@ -22,7 +22,7 @@ func TestLoggingThroughDlog(t *testing.T) {
 			return err
 		}
 		if d.IsDir() {
-			switch path {
+			switch filepath.ToSlash(path) {
 			case ".git", "cmd", "internal/dlog", "testdata":
 				return filepath.SkipDir
 			}
