@@ -323,7 +323,11 @@ func (l *Library) moveOthers(paths, others []string, remap PathRemap) {
 		if l.TrackByPath(to) != nil {
 			continue
 		}
+		// The earlier import may have had this remap, or none.
 		t := l.TrackByPath(remap.Apply(other))
+		if t == nil {
+			t = l.TrackByPath(other)
+		}
 		if t == nil || claimed[t] {
 			continue
 		}

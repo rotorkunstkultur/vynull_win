@@ -296,6 +296,7 @@ func TestImportTraktorExternalVolumeAgain(t *testing.T) {
 		{"no remap", "/vynull-gone/a.mp3", PathRemap{}, "/Volumes/USB/vynull-gone/a.mp3"},
 		{"remap without the volume", "D:/x/a.mp3", PathRemap{From: "/vynull-gone/", To: "D:/x/"}, "D:/x/a.mp3"},
 		{"remap without the volume, after an import with it", "/Volumes/USB/vynull-gone/a.mp3", PathRemap{From: "/vynull-gone/", To: "D:/x/"}, "D:/x/a.mp3"},
+		{"remap of both forms", "/vynull-gone/a.mp3", PathRemap{From: "/", To: "D:/"}, "D:/Volumes/USB/vynull-gone/a.mp3"},
 		{"remap with the volume", "/vynull-gone/a.mp3", PathRemap{From: "/Volumes/USB/", To: "E:/"}, "E:/vynull-gone/a.mp3"},
 	} {
 		lib := NewLibrary(nil, nil)
