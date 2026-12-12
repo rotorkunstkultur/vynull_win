@@ -20,7 +20,7 @@ The live state of an item (ready, in progress, waiting for a person) is on its i
 |---|---|---|---|---|
 | W1.1 | #3 | Deck-facing track path uses `/` and a sane root on Windows (`dbserver/track.go`, `deckPath`) | merged | Unit test covers `C:\Music\a.mp3` in library mode and under `--music-dir` |
 | W1.2 | #4 | NFS export root and traversal check work with Windows paths (`main.go:276`, `nfs/server.go:594-596`, `nfs/mount.go`) | merged | NFS client test mounts and reads a file by Windows path |
-| W1.3 | #5 | Library mode across several drives (`C:`, `D:`): decide the export layout | todo | Design noted here; test loads from two drives |
+| W1.3 | #5 | Library mode across several drives (`C:`, `D:`): decide the export layout: one export, decks get `/C/…`, `/D/…` | merged | Design noted here; test loads from two drives |
 | W1.4 | #6 | Stick mode keeps `/` paths (`library` `TestFromPDBCarriesTheExport`) | merged | Test passes on Windows |
 | W1.5 | #27 | `pdb`: folder tree recurses without end on Windows drive paths (`pdb/folders.go`) | merged | Unit test builds the tree from `C:\Music\a.mp3` and lists `Music` without a drive-root loop |
 
