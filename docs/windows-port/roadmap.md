@@ -11,7 +11,7 @@ The live state of an item (ready, in progress, waiting for a person) is on its i
 | ID | Issue | Item | Status | Done when |
 |---|---|---|---|---|
 | W0.1 | – | Remotes: `origin` = fork, `upstream` = original | done | `git remote -v` shows both |
-| W0.2 | #1 | CI job on `windows-latest`: build, vet, test (`.github/workflows/ci.yml`) | todo | Job runs on every push; failures visible |
+| W0.2 | #1 | CI job on `windows-latest`: build, vet, test (`.github/workflows/ci.yml`) | done | Job runs on every push; failures visible |
 | W0.3 | #2 | Decide: send fixes upstream as PRs, or keep fork-only | todo | Decision recorded in foundation.md |
 
 ## M1: Track loading (the blocker)
@@ -40,6 +40,7 @@ The live state of an item (ready, in progress, waiting for a person) is on its i
 | W3.4 | #12 | `api`: `TestDirSizeMeasuredInBackground` (untriaged) | todo | Cause known; pass |
 | W3.5 | #13 | root: `TestLoggingThroughDlog` (path separator in allowlist) and the `playlists: save` temp-path errors | todo | Pass, no error lines |
 | W3.6 | #14 | `pdb`: `TestPrepareUSBLayoutKeepsCollidingNamesApart` (case-insensitive filesystem) | todo | Pass |
+| W3.7 | #25 | CI: Windows test step fails the job (remove `continue-on-error` in `.github/workflows/ci.yml`) | todo | A failing Windows test makes the `windows` job red |
 
 ## M4: Features and usability
 
