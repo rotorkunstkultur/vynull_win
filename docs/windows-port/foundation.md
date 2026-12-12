@@ -14,7 +14,7 @@ What this fork is, where it started, and the rules the work follows. Changes rar
 | Original | `vynulldev/vynull`, git remote `upstream` |
 | Branched at | `379da3f` (2026-12-11) |
 | Licence | GPL-3.0-or-later, as upstream |
-| Issues on the fork | disabled (GitHub default for forks); tracking is in this folder |
+| Issues on the fork | enabled; one issue per roadmap row, see [workflow.md](workflow.md) |
 
 ## Starting point (2026-12-11)
 
@@ -49,7 +49,11 @@ The Windows test run needs `ffmpeg`, `ffprobe` and `python3` on the Windows PATH
 
 Record as: date, decision, why.
 
-_None yet. Open: roadmap item W0.3 (send fixes upstream, or keep them fork-only)._
+- 2026-12-12: Fork issues are the work-item tracker, one per roadmap row. Why: parallel sessions need live state that is not a file they all edit.
+- 2026-12-12: A session is a branch, a git worktree and a Claude session in an `hc` terminal; at most 2 at once. Why: sessions stay attachable and can be hinted; two keeps rebasing low while `nfs`, `api` and `library` items overlap.
+- 2026-12-12: `/conductor` squash-merges into the fork's `main` on its own once CI is green and the codex review is applied. Deck-facing items merge too, but stay open as `needs-hardware` and `merged` until tested on real decks.
+
+Open: roadmap item W0.3 (send fixes upstream, or keep them fork-only).
 
 ## Parked
 

@@ -2,59 +2,61 @@
 
 One row per work item. Change the status when it changes. Background and rules are in [foundation.md](foundation.md); what happened when is in [sessions.d/](sessions.d/).
 
-Status values: `todo`, `doing`, `done`, `blocked`, `dropped`. An item is `done` only when its "Done when" column is met.
+Status values: `todo`, `doing`, `merged`, `done`, `blocked`, `dropped`. An item is `done` only when its "Done when" column is met; `merged` means the code is in `main` but not yet tested on real decks.
+
+The live state of an item (ready, in progress, waiting for a person) is on its issue in the fork; see [workflow.md](workflow.md). A row here changes only in the pull request that finishes it.
 
 ## M0: Groundwork
 
-| ID | Item | Status | Done when |
-|---|---|---|---|
-| W0.1 | Remotes: `origin` = fork, `upstream` = original | done | `git remote -v` shows both |
-| W0.2 | CI job on `windows-latest`: build, vet, test (`.github/workflows/ci.yml`) | todo | Job runs on every push; failures visible |
-| W0.3 | Decide: send fixes upstream as PRs, or keep fork-only | todo | Decision recorded in foundation.md |
+| ID | Issue | Item | Status | Done when |
+|---|---|---|---|---|
+| W0.1 | – | Remotes: `origin` = fork, `upstream` = original | done | `git remote -v` shows both |
+| W0.2 | #1 | CI job on `windows-latest`: build, vet, test (`.github/workflows/ci.yml`) | todo | Job runs on every push; failures visible |
+| W0.3 | #2 | Decide: send fixes upstream as PRs, or keep fork-only | todo | Decision recorded in foundation.md |
 
 ## M1: Track loading (the blocker)
 
-| ID | Item | Status | Done when |
-|---|---|---|---|
-| W1.1 | Deck-facing track path uses `/` and a sane root on Windows (`dbserver/track.go:877-897`) | todo | Unit test covers `C:\Music\a.mp3` in library mode and under `--music-dir` |
-| W1.2 | NFS export root and traversal check work with Windows paths (`main.go:276`, `nfs/server.go:594-596`, `nfs/mount.go`) | todo | NFS client test mounts and reads a file by Windows path |
-| W1.3 | Library mode across several drives (`C:`, `D:`): decide the export layout | todo | Design noted here; test loads from two drives |
-| W1.4 | Stick mode keeps `/` paths (`library` `TestFromPDBCarriesTheExport`) | todo | Test passes on Windows |
+| ID | Issue | Item | Status | Done when |
+|---|---|---|---|---|
+| W1.1 | #3 | Deck-facing track path uses `/` and a sane root on Windows (`dbserver/track.go:877-897`) | todo | Unit test covers `C:\Music\a.mp3` in library mode and under `--music-dir` |
+| W1.2 | #4 | NFS export root and traversal check work with Windows paths (`main.go:276`, `nfs/server.go:594-596`, `nfs/mount.go`) | todo | NFS client test mounts and reads a file by Windows path |
+| W1.3 | #5 | Library mode across several drives (`C:`, `D:`): decide the export layout | todo | Design noted here; test loads from two drives |
+| W1.4 | #6 | Stick mode keeps `/` paths (`library` `TestFromPDBCarriesTheExport`) | todo | Test passes on Windows |
 
 ## M2: Robustness
 
-| ID | Item | Status | Done when |
-|---|---|---|---|
-| W2.1 | NFS UDP read loop must not exit on a non-timeout error (`nfs/server.go:376-385`); confirm Windows "connection reset" behaviour | todo | Loop survives an injected read error; test added |
-| W2.2 | NFS file cache blocks rename/delete of open files (`nfs/server.go:142`) | todo | `TestReadAfterFileReplaced` and the five TempDir-cleanup failures in `nfs` pass |
+| ID | Issue | Item | Status | Done when |
+|---|---|---|---|---|
+| W2.1 | #7 | NFS UDP read loop must not exit on a non-timeout error (`nfs/server.go:376-385`); confirm Windows "connection reset" behaviour | todo | Loop survives an injected read error; test added |
+| W2.2 | #8 | NFS file cache blocks rename/delete of open files (`nfs/server.go:142`) | todo | `TestReadAfterFileReplaced` and the five TempDir-cleanup failures in `nfs` pass |
 
 ## M3: Windows tests green
 
-| ID | Item | Status | Done when |
-|---|---|---|---|
-| W3.1 | `api`: `TestRelinkUpdatesPathIndex`, `TestRelinkTrackFileType` (backslash in test JSON, likely test-only) | todo | Pass |
-| W3.2 | `api`: `TestQueuedAnalysisKeepsImportedResult` (untriaged) | todo | Cause known; pass |
-| W3.3 | `api`: `TestCueAPIFailedDiskWritesAreNotAcknowledgedAndExplicitRetryWorks` (untriaged) | todo | Cause known; pass or skipped on Windows with reason |
-| W3.4 | `api`: `TestDirSizeMeasuredInBackground` (untriaged) | todo | Cause known; pass |
-| W3.5 | root: `TestLoggingThroughDlog` (path separator in allowlist) and the `playlists: save` temp-path errors | todo | Pass, no error lines |
-| W3.6 | `pdb`: `TestPrepareUSBLayoutKeepsCollidingNamesApart` (case-insensitive filesystem) | todo | Pass |
+| ID | Issue | Item | Status | Done when |
+|---|---|---|---|---|
+| W3.1 | #9 | `api`: `TestRelinkUpdatesPathIndex`, `TestRelinkTrackFileType` (backslash in test JSON, likely test-only) | todo | Pass |
+| W3.2 | #10 | `api`: `TestQueuedAnalysisKeepsImportedResult` (untriaged) | todo | Cause known; pass |
+| W3.3 | #11 | `api`: `TestCueAPIFailedDiskWritesAreNotAcknowledgedAndExplicitRetryWorks` (untriaged) | todo | Cause known; pass or skipped on Windows with reason |
+| W3.4 | #12 | `api`: `TestDirSizeMeasuredInBackground` (untriaged) | todo | Cause known; pass |
+| W3.5 | #13 | root: `TestLoggingThroughDlog` (path separator in allowlist) and the `playlists: save` temp-path errors | todo | Pass, no error lines |
+| W3.6 | #14 | `pdb`: `TestPrepareUSBLayoutKeepsCollidingNamesApart` (case-insensitive filesystem) | todo | Pass |
 
 ## M4: Features and usability
 
-| ID | Item | Status | Done when |
-|---|---|---|---|
-| W4.1 | Python helper venv uses `Scripts\python.exe` and `python` on Windows (`library/import_masterdb.go:510-560`) | todo | `TestHelperDepsInVenv`, `TestHelperReusesExistingVenv` pass; a real `master.db` imports |
-| W4.2 | File browser offers drives as roots (`api/fs.go:57`) | todo | Web UI "add files" can reach `D:\` without `--browse-root` |
-| W4.3 | USB export does not default to symlinks on Windows (`pdb/writer.go:1482`) | todo | Export to a stick works without Developer Mode |
-| W4.4 | `--interface` usability: Windows adapter names ("Ethernet 3"), list adapters on error | todo | Wrong name prints the available ones |
-| W4.5 | Rekordbox import keeps `C:/…` paths usable when the files are local | todo | Imported library plays without relinking |
-| W4.6 | README: Windows section (ffmpeg, firewall rules for the link, NFS and dbserver ports, CDJ mode needs no port-111 workaround) | todo | Section merged |
+| ID | Issue | Item | Status | Done when |
+|---|---|---|---|---|
+| W4.1 | #15 | Python helper venv uses `Scripts\python.exe` and `python` on Windows (`library/import_masterdb.go:510-560`) | todo | `TestHelperDepsInVenv`, `TestHelperReusesExistingVenv` pass; a real `master.db` imports |
+| W4.2 | #16 | File browser offers drives as roots (`api/fs.go:57`) | todo | Web UI "add files" can reach `D:\` without `--browse-root` |
+| W4.3 | #17 | USB export does not default to symlinks on Windows (`pdb/writer.go:1482`) | todo | Export to a stick works without Developer Mode |
+| W4.4 | #18 | `--interface` usability: Windows adapter names ("Ethernet 3"), list adapters on error | todo | Wrong name prints the available ones |
+| W4.5 | #19 | Rekordbox import keeps `C:/…` paths usable when the files are local | todo | Imported library plays without relinking |
+| W4.6 | #20 | README: Windows section (ffmpeg, firewall rules for the link, NFS and dbserver ports, CDJ mode needs no port-111 workaround) | todo | Section merged |
 
 ## M5: Hardware validation and release
 
-| ID | Item | Status | Done when |
-|---|---|---|---|
-| W5.1 | Rekordbox mode on real decks: announce, browse, load, play, cues, waveforms | todo | Deck model + firmware recorded in the session file |
-| W5.2 | CDJ mode (UDP 111) on real decks | todo | Same |
-| W5.3 | Windows Firewall: first-run behaviour and the exact rules needed | todo | Documented in README |
-| W5.4 | `windows/amd64` artefact in `release.yml` and `nightly.yml` | todo | A release carries `vynull-…-windows-amd64.zip` |
+| ID | Issue | Item | Status | Done when |
+|---|---|---|---|---|
+| W5.1 | #21 | Rekordbox mode on real decks: announce, browse, load, play, cues, waveforms | todo | Deck model + firmware recorded in the session file |
+| W5.2 | #22 | CDJ mode (UDP 111) on real decks | todo | Same |
+| W5.3 | #23 | Windows Firewall: first-run behaviour and the exact rules needed | todo | Documented in README |
+| W5.4 | #24 | `windows/amd64` artefact in `release.yml` and `nightly.yml` | todo | A release carries `vynull-…-windows-amd64.zip` |
