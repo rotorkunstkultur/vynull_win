@@ -2,7 +2,10 @@
 
 package library
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // PathRemap replaces a path prefix. An importer applies it to each path as it
 // reads it, so that importing the same collection again finds the tracks the
@@ -24,19 +27,27 @@ func (r PathRemap) Apply(path string) string {
 	return r.To + path[len(r.From):]
 }
 
-// importMatch finds the track an import entry updates, and the path the entry
-// gets if it is a new track. read is the path as the source collection has it;
-// a track still stored under it (imported without the remap) matches too, and
-// is reported as unmoved. placed holds the tracks this import has already put
-// at their remapped path: such a track belongs to another entry, even if that
-// path is the one read here.
-func (l *Library) importMatch(read string, remap PathRemap, placed map[uint32]bool) (t *Track, path string, unmoved bool) {
-	path = remap.Apply(read)
-	t = l.TrackByPath(path)
-	if t == nil && path != read {
-		if old := l.TrackByPath(read); old != nil && !placed[old.ID] {
-			return old, path, true
+// moveImported moves the tracks a collection was imported as without the remap
+// to their remapped paths, so that the import then finds every track there.
+// read holds the collection's paths.
+//
+// With a new prefix that is a parent of the old one, one entry's destination
+// can be another's source. The shortest paths go first, so that a track has
+// left a path before the entry that ends up there looks at it.
+func (l *Library) moveImported(read []string, remap PathRemap) {
+	read = slices.Clone(read)
+	slices.SortStableFunc(read, func(a, b string) int { return len(a) - len(b) })
+	claimed := map[*Track]bool{} // tracks an entry has at its destination
+	for _, from := range read {
+		to := remap.Apply(from)
+		if to == from {
+			continue
+		}
+		if t := l.TrackByPath(to); t != nil && !claimed[t] {
+			claimed[t] = true
+		} else if t := l.TrackByPath(from); t != nil && !claimed[t] {
+			claimed[t] = true
+			l.setPath(t, to)
 		}
 	}
-	return t, path, false
 }

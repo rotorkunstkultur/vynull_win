@@ -281,24 +281,39 @@ func ImportMasterDBDump(lib *Library, dump *MasterDBDump) (*ImportBundle, error)
 	return importMasterDBDump(lib, dump, PathRemap{})
 }
 
+// path is the track's file path as the dump has it: FilePath, with FileName
+// appended when that is only the folder.
+func (t masterDBTrack) path() string {
+	path := t.FilePath
+	if path != "" && t.FileName != "" && !strings.HasSuffix(path, t.FileName) {
+		path = filepath.Join(path, t.FileName)
+	}
+	return path
+}
+
 func importMasterDBDump(lib *Library, dump *MasterDBDump, remap PathRemap) (*ImportBundle, error) {
 	res := &ImportResult{TracksTotal: len(dump.Tracks)}
 	idMap := make(map[string]uint32, len(dump.Tracks)) // rekordbox ContentID → library Track.ID
 	var colors []ColorImport
 	var assets []ImportedAsset
+	var read []string
+	for _, t := range dump.Tracks {
+		if path := t.path(); path != "" {
+			read = append(read, path)
+		}
+	}
+	lib.moveImported(read, remap)
 	placed := map[uint32]bool{}
 	for _, t := range dump.Tracks {
-		path := t.FilePath
-		if path != "" && t.FileName != "" && !strings.HasSuffix(path, t.FileName) {
-			path = filepath.Join(path, t.FileName)
-		}
+		path := t.path()
 		if path == "" {
 			res.Errors = append(res.Errors, fmt.Sprintf("track %q: empty file_path", t.Title))
 			res.TracksSkipped++
 			continue
 		}
-		existing, path, unmoved := lib.importMatch(path, remap, placed)
+		path = remap.Apply(path)
 		track := masterDBToLibrary(&t, path)
+		existing := lib.TrackByPath(path)
 		var id uint32
 		if existing != nil {
 			lib.UpdateBulk(existing.ID, func(dst *Track) error { mergeTrack(dst, track); return nil })
@@ -308,9 +323,7 @@ func importMasterDBDump(lib *Library, dump *MasterDBDump, remap PathRemap) (*Imp
 			id = lib.AddTrackBulk(track)
 			res.TracksAdded++
 		}
-		if !unmoved {
-			placed[id] = true
-		}
+		placed[id] = true
 		if t.ID != "" {
 			idMap[t.ID] = id
 		}

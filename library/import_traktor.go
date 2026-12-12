@@ -153,6 +153,13 @@ func importTraktorNML(lib *Library, nmlPath string, remap PathRemap) (*ImportBun
 	// with Traktor's "/:" separators) rather than a numeric ID, so index by it.
 	idMap := make(map[string]uint32, len(doc.Collection.Tracks))
 	var cues []ImportedCue
+	var read []string
+	for _, t := range doc.Collection.Tracks {
+		if path := traktorLocationToPath(t.Location); path != "" {
+			read = append(read, path)
+		}
+	}
+	lib.moveImported(read, remap)
 	placed := map[uint32]bool{}
 	for i := range doc.Collection.Tracks {
 		t := &doc.Collection.Tracks[i]
@@ -162,9 +169,10 @@ func importTraktorNML(lib *Library, nmlPath string, remap PathRemap) (*ImportBun
 			res.TracksSkipped++
 			continue
 		}
-		existing, path, unmoved := lib.importMatch(path, remap, placed)
+		path = remap.Apply(path)
 		track := traktorEntryToLibrary(t, path)
 
+		existing := lib.TrackByPath(path)
 		var id uint32
 		if existing != nil {
 			lib.UpdateBulk(existing.ID, func(dst *Track) error { mergeTrack(dst, track); return nil })
@@ -174,9 +182,7 @@ func importTraktorNML(lib *Library, nmlPath string, remap PathRemap) (*ImportBun
 			id = lib.AddTrackBulk(track)
 			res.TracksAdded++
 		}
-		if !unmoved {
-			placed[id] = true
-		}
+		placed[id] = true
 		idMap[traktorLocationKey(t.Location)] = id
 		cues = append(cues, traktorCues(id, t.Cues)...)
 	}

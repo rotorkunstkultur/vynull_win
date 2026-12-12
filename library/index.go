@@ -635,6 +635,19 @@ func (l *Library) RemapImported(r PathRemap, placed map[uint32]bool) (int, [][2]
 	})
 }
 
+// setPath changes a track's file path.
+func (l *Library) setPath(t *Track, path string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.setPathLocked(t, path)
+}
+
+func (l *Library) setPathLocked(t *Track, path string) {
+	l.unindexLocked(l.byPath, pathKey(t.FilePath), t)
+	t.FilePath = path
+	l.indexLocked(l.byPath, pathKey(path), t)
+}
+
 // rewritePaths stores rewrite(FilePath) on every track it changes.
 func (l *Library) rewritePaths(rewrite func(*Track) string) (int, [][2]string) {
 	l.mu.Lock()
@@ -643,9 +656,7 @@ func (l *Library) rewritePaths(rewrite func(*Track) string) (int, [][2]string) {
 	for _, t := range l.tracks {
 		old := t.FilePath
 		if path := rewrite(t); path != old {
-			l.unindexLocked(l.byPath, pathKey(old), t)
-			t.FilePath = path
-			l.indexLocked(l.byPath, pathKey(t.FilePath), t)
+			l.setPathLocked(t, path)
 			changes = append(changes, [2]string{old, t.FilePath})
 		}
 	}

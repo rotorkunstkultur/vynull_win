@@ -226,6 +226,13 @@ func importRekordboxXML(lib *Library, xmlPath string, remap PathRemap) (*ImportB
 	idMap := make(map[string]uint32, len(doc.Collection.Tracks))
 	tagTracks := map[string][]uint32{} // tag name → library track IDs
 	var colors []ColorImport
+	var read []string
+	for _, t := range doc.Collection.Tracks {
+		if path, err := locationToPath(t.Location); err == nil {
+			read = append(read, path)
+		}
+	}
+	lib.moveImported(read, remap)
 	placed := map[uint32]bool{}
 	for _, t := range doc.Collection.Tracks {
 		path, err := locationToPath(t.Location)
@@ -234,8 +241,9 @@ func importRekordboxXML(lib *Library, xmlPath string, remap PathRemap) (*ImportB
 			res.TracksSkipped++
 			continue
 		}
-		existing, path, unmoved := lib.importMatch(path, remap, placed)
+		path = remap.Apply(path)
 		track := xmlTrackToLibrary(&t, path)
+		existing := lib.TrackByPath(path)
 
 		// MyTags ride inside the Comments field when the user enabled
 		// "Add MyTag to Comments" in rekordbox. Pull them out, and
@@ -252,9 +260,7 @@ func importRekordboxXML(lib *Library, xmlPath string, remap PathRemap) (*ImportB
 			id = lib.AddTrackBulk(track)
 			res.TracksAdded++
 		}
-		if !unmoved {
-			placed[id] = true
-		}
+		placed[id] = true
 		if t.TrackID != "" {
 			idMap[t.TrackID] = id
 		}

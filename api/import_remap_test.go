@@ -98,27 +98,40 @@ func TestImportWithRemapToParentAppliesOnce(t *testing.T) {
 	if err := os.WriteFile(source, []byte(nml), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{Library: library.New()}
-	want := map[string]string{"Deep": "/Music/sub/a.mp3", "Shallow": "/Music/a.mp3"}
-	ids := map[string]uint32{}
-	for i := range 3 {
-		body, _ := json.Marshal(map[string]string{"path": source, "remap_from": "/Music/sub/", "remap_to": "/Music/"})
-		w := httptest.NewRecorder()
-		s.handleImportRekordbox(w, httptest.NewRequest(http.MethodPost, "/api/import/rekordbox", strings.NewReader(string(body))))
-		if w.Code != http.StatusOK {
-			t.Fatalf("import: %d %s", w.Code, w.Body)
-		}
-		if n := len(s.Library.Tracks()); n != len(want) {
-			t.Fatalf("import %d: %d tracks, want %d", i+1, n, len(want))
-		}
-		for _, tr := range s.Library.Tracks() {
-			if got := filepath.ToSlash(tr.FilePath); got != want[tr.Title] {
-				t.Errorf("import %d: %s at %q, want %q", i+1, tr.Title, got, want[tr.Title])
+	for _, plainFirst := range []bool{false, true} {
+		s := &Server{Library: library.New()}
+		want := map[string]string{"Deep": "/Music/sub/a.mp3", "Shallow": "/Music/a.mp3"}
+		ids := map[string]uint32{}
+		if plainFirst {
+			body, _ := json.Marshal(map[string]string{"path": source})
+			w := httptest.NewRecorder()
+			s.handleImportRekordbox(w, httptest.NewRequest(http.MethodPost, "/api/import/rekordbox", strings.NewReader(string(body))))
+			if w.Code != http.StatusOK {
+				t.Fatalf("plain import: %d %s", w.Code, w.Body)
 			}
-			if id, ok := ids[tr.Title]; ok && id != tr.ID {
-				t.Errorf("import %d: %s has ID %d, was %d", i+1, tr.Title, tr.ID, id)
+			for _, tr := range s.Library.Tracks() {
+				ids[tr.Title] = tr.ID
 			}
-			ids[tr.Title] = tr.ID
+		}
+		for i := range 3 {
+			body, _ := json.Marshal(map[string]string{"path": source, "remap_from": "/Music/sub/", "remap_to": "/Music/"})
+			w := httptest.NewRecorder()
+			s.handleImportRekordbox(w, httptest.NewRequest(http.MethodPost, "/api/import/rekordbox", strings.NewReader(string(body))))
+			if w.Code != http.StatusOK {
+				t.Fatalf("import: %d %s", w.Code, w.Body)
+			}
+			if n := len(s.Library.Tracks()); n != len(want) {
+				t.Fatalf("import %d: %d tracks, want %d", i+1, n, len(want))
+			}
+			for _, tr := range s.Library.Tracks() {
+				if got := filepath.ToSlash(tr.FilePath); got != want[tr.Title] {
+					t.Errorf("import %d: %s at %q, want %q", i+1, tr.Title, got, want[tr.Title])
+				}
+				if id, ok := ids[tr.Title]; ok && id != tr.ID {
+					t.Errorf("import %d: %s has ID %d, was %d", i+1, tr.Title, tr.ID, id)
+				}
+				ids[tr.Title] = tr.ID
+			}
 		}
 	}
 }
