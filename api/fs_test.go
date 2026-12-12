@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -78,9 +79,14 @@ func TestHandleFSList(t *testing.T) {
 	}
 
 	// Confinement: a path outside all browse roots is rejected.
-	code, _ = list("/etc")
+	// Every drive is a root on Windows, so only a network share is outside.
+	outside := "/etc"
+	if runtime.GOOS == "windows" {
+		outside = `\\localhost\vynull-no-such-share`
+	}
+	code, _ = list(outside)
 	if code != 403 {
-		t.Errorf("/etc: expected 403, got %d", code)
+		t.Errorf("%s: expected 403, got %d", outside, code)
 	}
 }
 
