@@ -208,6 +208,10 @@ func parseFlags() Config {
 			fmt.Fprintf(os.Stderr, "error: %s\n", e)
 		}
 		flag.Usage()
+		// After the usage text, so the list is not scrolled out of view.
+		if cfg.GenerateDir == "" && cfg.Interface == "" {
+			printInterfaces(os.Stderr)
+		}
 		os.Exit(1)
 	}
 

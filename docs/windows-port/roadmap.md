@@ -51,7 +51,7 @@ The live state of an item (ready, in progress, waiting for a person) is on its i
 | W4.1 | #15 | Python helper venv uses `Scripts\python.exe` and `python` on Windows (`library/import_masterdb.go:510-560`) | todo | `TestHelperDepsInVenv`, `TestHelperReusesExistingVenv` pass; a real `master.db` imports |
 | W4.2 | #16 | File browser offers drives as roots (`api/fs.go:57`) | done | Web UI "add files" can reach `D:\` without `--browse-root` |
 | W4.3 | #17 | USB export does not default to symlinks on Windows (`pdb/writer.go:1482`) | done | Export to a stick works without Developer Mode |
-| W4.4 | #18 | `--interface` usability: Windows adapter names ("Ethernet 3"), list adapters on error | todo | Wrong name prints the available ones |
+| W4.4 | #18 | `--interface` usability: Windows adapter names ("Ethernet 3"), list adapters on error | done | Wrong name prints the available ones |
 | W4.5 | #19 | Rekordbox import keeps `C:/…` paths usable when the files are local | merged | Imported library plays without relinking |
 | W4.6 | #20 | README: Windows section (ffmpeg, firewall rules for the link, NFS and dbserver ports, CDJ mode needs no port-111 workaround) | todo | Section merged |
 | W4.7 | #44 | USB export options still offer symlinks on Windows (flag help, README, web UI) | todo | None of them promises symlinks on Windows |
