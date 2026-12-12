@@ -4,7 +4,9 @@ package library
 
 import (
 	"encoding/xml"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"regexp"
 	"strconv"
@@ -154,17 +156,13 @@ func importTraktorNML(lib *Library, nmlPath string, remap PathRemap) (*ImportBun
 	// with Traktor's "/:" separators) rather than a numeric ID, so index by it.
 	idMap := make(map[string]uint32, len(doc.Collection.Tracks))
 	var cues []ImportedCue
-	var read []string
-	for _, t := range doc.Collection.Tracks {
-		if path := traktorLocationToPath(t.Location); path != "" {
-			read = append(read, path)
-		}
-	}
-	lib.moveImported(read, remap)
+	paths, unmounted := traktorPaths(doc.Collection.Tracks, remap)
+	lib.moveImported(paths, remap)
+	lib.moveUnmounted(paths, unmounted, remap)
 	placed := map[uint32]bool{}
 	for i := range doc.Collection.Tracks {
 		t := &doc.Collection.Tracks[i]
-		path := traktorLocationToPath(t.Location)
+		path := paths[i]
 		if path == "" {
 			res.Errors = append(res.Errors, fmt.Sprintf("entry %q: empty LOCATION", t.Title))
 			res.TracksSkipped++
@@ -244,18 +242,97 @@ var winDriveRe = regexp.MustCompile(`^[A-Za-z]:$`)
 // traktorLocationToPath converts a Traktor LOCATION to a filesystem path.
 // Traktor encodes the directory with "/:" as the separator (e.g.
 // "/:Users/:me/:Music/:"); the real path is that with "/:" → "/" plus FILE. A
-// Windows drive volume ("C:") is prepended; a macOS/Linux boot volume is left
+// Windows drive volume ("C:") is prepended, and a volume in external, a macOS
+// drive other than the boot drive, is under /Volumes. The boot volume is left
 // off (its paths are already absolute under "/"). Returns "" if there is no
 // file component.
-func traktorLocationToPath(loc traktorLocation) string {
+func traktorLocationToPath(loc traktorLocation, external map[string]bool) string {
 	if loc.File == "" {
 		return ""
 	}
 	path := strings.ReplaceAll(loc.Dir, "/:", "/") + loc.File
-	if winDriveRe.MatchString(loc.Volume) {
+	switch {
+	case winDriveRe.MatchString(loc.Volume):
 		path = loc.Volume + path
+	case external[loc.Volume]:
+		path = "/Volumes/" + loc.Volume + path
 	}
 	return path
+}
+
+// traktorExternalVolumes returns the macOS volumes in a collection that are not
+// the boot volume. The NML doesn't say which one that is, so a volume counts as
+// the boot volume if it has the default name or holds home folders.
+func traktorExternalVolumes(entries []traktorEntry) map[string]bool {
+	boot := map[string]bool{"": true, "Macintosh HD": true}
+	for i := range entries {
+		if loc := entries[i].Location; strings.HasPrefix(loc.Dir, "/:Users/:") {
+			boot[loc.Volume] = true
+		}
+	}
+	external := map[string]bool{}
+	for i := range entries {
+		// A "\\" volume is a Windows network share.
+		if v := entries[i].Location.Volume; !boot[v] && !winDriveRe.MatchString(v) && !strings.HasPrefix(v, `\`) {
+			external[v] = true
+		}
+	}
+	return external
+}
+
+// traktorPaths returns the path of each entry, before the remap. For an entry on
+// an external volume, unmounted has the path without "/Volumes/<name>", which is
+// what earlier imports stored. A remap written for that form still applies: the
+// entry then has that form as its path.
+func traktorPaths(entries []traktorEntry, remap PathRemap) (paths, unmounted []string) {
+	external := traktorExternalVolumes(entries)
+	paths = make([]string, len(entries))
+	unmounted = make([]string, len(entries))
+	for i := range entries {
+		loc := entries[i].Location
+		path := traktorLocationToPath(loc, external)
+		if external[loc.Volume] && path != "" {
+			short := traktorLocationToPath(loc, nil)
+			if remap.Apply(path) == path && remap.Apply(short) != short {
+				path = short
+			} else {
+				unmounted[i] = short
+			}
+		}
+		paths[i] = path
+	}
+	return paths, unmounted
+}
+
+// moveUnmounted moves the tracks an earlier import stored without their
+// "/Volumes/<name>" to where this import puts them, so that it finds them. A
+// track stays if its file exists, or if another entry has its path. paths and
+// unmounted are as traktorPaths returns them.
+func (l *Library) moveUnmounted(paths, unmounted []string, remap PathRemap) {
+	claimed := map[*Track]bool{}
+	for _, path := range paths {
+		if t := l.TrackByPath(remap.Apply(path)); t != nil {
+			claimed[t] = true
+		}
+	}
+	for i, short := range unmounted {
+		if short == "" {
+			continue
+		}
+		to := remap.Apply(paths[i])
+		if l.TrackByPath(to) != nil {
+			continue
+		}
+		t := l.TrackByPath(remap.Apply(short))
+		if t == nil || claimed[t] {
+			continue
+		}
+		if _, err := os.Stat(t.FilePath); !errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		claimed[t] = true
+		l.setPath(t, to)
+	}
 }
 
 func traktorEntryToLibrary(t *traktorEntry, path string) *Track {
