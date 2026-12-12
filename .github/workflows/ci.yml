@@ -26,11 +26,8 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
 
-  # Windows port (docs/windows-port/roadmap.md, W0.2). Build and vet must pass.
-  # The tests are known to fail in several packages until roadmap milestones
-  # M1-M4 are done, so the test step reports its failures (job summary and a
-  # warning annotation) without failing the job. Remove continue-on-error from
-  # it once the Windows tests are green (W3.7).
+  # Windows port (docs/windows-port/roadmap.md, W0.2 and W3.7). A failing step,
+  # the tests included, fails the job.
   windows:
     runs-on: windows-latest
     defaults:
@@ -49,9 +46,8 @@ jobs:
       - run: go build ./...
       - run: go vet ./...
 
-      - name: go test ./... (failures reported, not blocking)
+      - name: go test ./...
         id: test
-        continue-on-error: true
         run: go test ./... 2>&1 | tee "$RUNNER_TEMP/test.log"
 
       - name: Report test failures
@@ -69,8 +65,3 @@ jobs:
               echo "No failing tests or packages."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ "${{ steps.test.outcome }}" != "success" ]; then
-            pkgs=$(grep -Ec '^FAIL[[:space:]]' "$log" || true)
-            tests=$(grep -Ec '^--- FAIL' "$log" || true)
-            echo "::warning title=Windows tests failing::$tests tests in $pkgs packages fail on Windows; see the job summary."
-          fi
