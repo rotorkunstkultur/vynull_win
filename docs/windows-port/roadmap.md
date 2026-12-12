@@ -66,6 +66,7 @@ The live state of an item (ready, in progress, waiting for a person) is on its i
 | W4.15 | #73 | Tracks on UNC shares cannot be served and are not flagged (`library/served.go`) | merged | A UNC track is served, or flagged as unservable; test added |
 | W4.16 | #67 | A quoted import path from Explorer's "Copy as path" is not found (`api/imports.go`) | done | Test imports a quoted path |
 | W4.17 | #68 | Find Traktor's `collection.nml` automatically (`api/import_detect.go`) | done | The dialog offers the newest collection.nml on Windows |
+| W4.18 | #69 | Traktor import drops external volume names from Mac collections (`library/import_traktor.go`) | done | Test imports a Mac-style external volume path |
 | W4.23 | #82 | Web import summary does not list skipped Traktor smart playlists (`api/web/js/smart-playlists.js`) | done | The summary after an import says which smart playlists were skipped |
 
 ## M5: Hardware validation and release

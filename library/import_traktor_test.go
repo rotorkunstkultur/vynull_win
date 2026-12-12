@@ -239,3 +239,103 @@ func TestImportTraktorSkipsSmartPlaylists(t *testing.T) {
 		t.Errorf("Gigs children: %+v", kids)
 	}
 }
+
+// traktorNMLWith writes a collection with one entry per {volume, dir, file}.
+func traktorNMLWith(t *testing.T, locs ...[3]string) string {
+	t.Helper()
+	doc := `<NML VERSION="19"><COLLECTION>`
+	for _, l := range locs {
+		doc += fmt.Sprintf(`<ENTRY><LOCATION VOLUME="%s" DIR="%s" FILE="%s"></LOCATION></ENTRY>`, l[0], l[1], l[2])
+	}
+	doc += `</COLLECTION></NML>`
+	nml := filepath.Join(t.TempDir(), "collection.nml")
+	if err := os.WriteFile(nml, []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return nml
+}
+
+func trackPaths(lib *Library) []string {
+	var out []string
+	for _, tr := range lib.Tracks() {
+		out = append(out, tr.FilePath)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// A macOS volume other than the boot volume is mounted under /Volumes.
+func TestImportTraktorExternalVolume(t *testing.T) {
+	nml := traktorNMLWith(t,
+		[3]string{"USB", "/:Music/:", "a.mp3"},
+		[3]string{"Macintosh HD", "/:Music/:", "b.mp3"},
+		// A renamed boot volume is known by its home folders.
+		[3]string{"System", "/:Users/:me/:", "c.mp3"},
+		[3]string{"System", "/:Music/:", "d.mp3"},
+		[3]string{"C:", "/:Music/:", "e.mp3"},
+	)
+	lib := NewLibrary(nil, nil)
+	if _, err := ImportTraktorNML(lib, nml); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"/Music/b.mp3", "/Music/d.mp3", "/Users/me/c.mp3", "/Volumes/USB/Music/a.mp3", "C:/Music/e.mp3"}
+	if got := trackPaths(lib); !slices.Equal(got, want) {
+		t.Errorf("paths %q, want %q", got, want)
+	}
+}
+
+// Earlier imports dropped the volume name. Importing again moves those tracks
+// instead of adding them a second time.
+func TestImportTraktorExternalVolumeAgain(t *testing.T) {
+	nml := traktorNMLWith(t, [3]string{"USB", "/:vynull-gone/:", "a.mp3"})
+	for _, tc := range []struct {
+		name, stored string
+		remap        PathRemap
+		want         string
+	}{
+		{"no remap", "/vynull-gone/a.mp3", PathRemap{}, "/Volumes/USB/vynull-gone/a.mp3"},
+		{"remap without the volume", "D:/x/a.mp3", PathRemap{From: "/vynull-gone/", To: "D:/x/"}, "D:/x/a.mp3"},
+		{"remap without the volume, after an import with it", "/Volumes/USB/vynull-gone/a.mp3", PathRemap{From: "/vynull-gone/", To: "D:/x/"}, "D:/x/a.mp3"},
+		{"remap of both forms", "/vynull-gone/a.mp3", PathRemap{From: "/", To: "D:/"}, "D:/Volumes/USB/vynull-gone/a.mp3"},
+		{"remap with the volume", "/vynull-gone/a.mp3", PathRemap{From: "/Volumes/USB/", To: "E:/"}, "E:/vynull-gone/a.mp3"},
+	} {
+		lib := NewLibrary(nil, nil)
+		id := lib.AddTrack(&Track{FilePath: tc.stored})
+		if _, err := importTraktorNML(lib, nml, tc.remap); err != nil {
+			t.Fatal(err)
+		}
+		if tr := lib.TrackByPath(tc.want); tr == nil || tr.ID != id || len(lib.Tracks()) != 1 {
+			t.Errorf("%s: paths %q, want only %q with the same ID", tc.name, trackPaths(lib), tc.want)
+		}
+	}
+}
+
+// A track whose file is where it was stored stays there, as does one that
+// another entry has.
+func TestImportTraktorExternalVolumeKeepsOtherTracks(t *testing.T) {
+	// The temp dir is under Users on Windows, which would make its volume the
+	// boot volume, so the paths are given to moveOthers directly.
+	local := filepath.Join(t.TempDir(), "a.mp3")
+	if err := os.WriteFile(local, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lib := NewLibrary(nil, nil)
+	lib.AddTrack(&Track{FilePath: local})
+	lib.moveOthers([]string{"/Volumes/USB/a.mp3"}, []string{local}, PathRemap{})
+	if lib.TrackByPath(local) == nil {
+		t.Errorf("a track with a file moved: %q", trackPaths(lib))
+	}
+
+	nml := traktorNMLWith(t,
+		[3]string{"Macintosh HD", "/:vynull-gone/:", "b.mp3"},
+		[3]string{"USB", "/:vynull-gone/:", "b.mp3"},
+	)
+	lib = NewLibrary(nil, nil)
+	boot := lib.AddTrack(&Track{FilePath: "/vynull-gone/b.mp3"})
+	if _, err := ImportTraktorNML(lib, nml); err != nil {
+		t.Fatal(err)
+	}
+	if tr := lib.TrackByPath("/vynull-gone/b.mp3"); tr == nil || tr.ID != boot || len(lib.Tracks()) != 2 {
+		t.Errorf("the boot volume's track moved: %q", trackPaths(lib))
+	}
+}
