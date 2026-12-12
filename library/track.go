@@ -96,8 +96,9 @@ type Track struct {
 	AnalyzePath string `json:"analyze_path,omitempty"`
 	FileMissing bool   `json:"file_missing,omitempty"` // FilePath doesn't exist on disk — unplayable (e.g. an imported path not remapped to a local file)
 
-	// Unservable: FilePath is outside the music dir the library is served
-	// from, so decks cannot load the track. Set by the library.
+	// Unservable: decks cannot load the track, as FilePath is outside the
+	// music dir the library is served from or, without one, on a Windows
+	// network share. Set by the library.
 	Unservable bool `json:"unservable,omitempty"`
 
 	// Beat-grid override fields. DetectedBPM is the auto-detected value
