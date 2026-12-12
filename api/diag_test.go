@@ -28,7 +28,9 @@ func TestDirSizeMeasuredInBackground(t *testing.T) {
 	if got := d.get(dir, time.Hour); got != 100 {
 		t.Errorf("fresh measurement walked again: %d, want the 100 measured", got)
 	}
-	if got := d.get(dir, 0); got != 100 {
+	// -1, not 0: the Windows clock is coarse enough that no time may have
+	// passed since the measurement, and 0 would then count as fresh.
+	if got := d.get(dir, -1); got != 100 {
 		t.Errorf("stale measurement: %d, want the last one, 100, at once", got)
 	}
 	deadline := time.Now().Add(5 * time.Second)
