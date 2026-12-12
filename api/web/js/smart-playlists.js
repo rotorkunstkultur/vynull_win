@@ -1323,7 +1323,11 @@ function openImportRekordboxDialog() {
       if (res.CuesImported)     parts.push(`${res.CuesImported} cues`);
       if (res.SettingsImported) parts.push(`${res.SettingsImported} settings`);
       if (res.FilesMissing)     parts.push(`⚠ ${res.FilesMissing} missing files (unplayable)`);
+      // The toast only has room for the count; the dialog names them.
+      const skippedLists = res.SmartPlaylistsSkipped || [];
+      if (skippedLists.length) parts.push(`${skippedLists.length} smart playlists skipped`);
       statusEl.textContent = parts.length ? parts.join(' · ') : 'No changes.';
+      if (skippedLists.length) statusEl.textContent += `: ${skippedLists.join(', ')}`;
       // Repurpose the button to close the dialog — import is done, so
       // re-running it would be wrong. Re-enable + rebind to close().
       goBtn.textContent = 'DONE';
