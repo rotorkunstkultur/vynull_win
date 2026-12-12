@@ -51,6 +51,10 @@ type traktorCue struct {
 	Start  float64 `xml:"START,attr"`  // milliseconds
 	Len    float64 `xml:"LEN,attr"`    // milliseconds (loop length)
 	Hotcue int     `xml:"HOTCUE,attr"` // -1 = memory cue, else 0-7 hot-cue slot
+	// Grid holds a grid marker's tempo, in collections that store it there.
+	Grid struct {
+		BPM float64 `xml:"BPM,attr"`
+	} `xml:"GRID"`
 }
 
 const (
@@ -198,17 +202,38 @@ func importTraktorNML(lib *Library, nmlPath string, remap PathRemap) (*ImportBun
 	return &ImportBundle{Result: res, Playlists: imports, Cues: cues, Placed: placed}, nil
 }
 
+// traktorGrid returns the tempo and position of a track's beat grid: its
+// earliest grid marker, at the marker's own BPM or else the track's. The BPM is
+// 0 if there is no marker or no tempo.
+func traktorGrid(t *traktorEntry) (bpm, anchorMs float64) {
+	var first *traktorCue
+	for i := range t.Cues {
+		if c := &t.Cues[i]; c.Type == traktorCueTypeGrid && (first == nil || c.Start < first.Start) {
+			first = c
+		}
+	}
+	if first == nil {
+		return 0, 0
+	}
+	bpm = first.Grid.BPM
+	if bpm <= 0 {
+		bpm = t.Tempo.BPM
+	}
+	if bpm <= 0 {
+		return 0, 0
+	}
+	return bpm, first.Start
+}
+
 // traktorCues converts a track's CUE_V2 markers to the neutral ImportedCue
-// carrier. Grid anchors (TYPE 4, the beat grid) are dropped; hot cues (HOTCUE
+// carrier. Grid markers (TYPE 4, see traktorGrid) are cues only when they are
+// on a hot cue pad; hot cues (HOTCUE
 // 0-7) map to slots 1-8 to match the applier's convention, and memory markers
 // are kept only when they are plain cues or loops (fade-in/out/load markers are
 // skipped as clutter). Traktor CUE_V2 carries no per-cue colour.
 func traktorCues(trackID uint32, cs []traktorCue) []ImportedCue {
 	var out []ImportedCue
 	for _, c := range cs {
-		if c.Type == traktorCueTypeGrid {
-			continue
-		}
 		isHot := c.Hotcue >= 0 && c.Hotcue <= 7
 		if !isHot && c.Type != traktorCueTypeCue && c.Type != traktorCueTypeLoop {
 			continue
@@ -358,7 +383,11 @@ func traktorEntryToLibrary(t *traktorEntry, path string) *Track {
 	if key == "" && t.MusicalKey != nil {
 		key = traktorKeyName(t.MusicalKey.Value)
 	}
+	gridBPM, gridAnchor := traktorGrid(t)
 	return &Track{
+		GridBPM:      gridBPM,
+		GridAnchorMs: gridAnchor,
+
 		Title:     t.Title,
 		Artist:    t.Artist,
 		Album:     t.Album.Title,

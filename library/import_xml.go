@@ -369,6 +369,9 @@ func mergeTrack(dst, src *Track) {
 	if src.BPM > 0 {
 		dst.BPM = src.BPM
 	}
+	if src.GridBPM > 0 {
+		dst.GridBPM, dst.GridAnchorMs = src.GridBPM, src.GridAnchorMs
+	}
 	if src.Key != "" {
 		dst.Key = src.Key
 	}
