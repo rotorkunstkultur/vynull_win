@@ -266,8 +266,9 @@ func asciiUpper(s string) string {
 	return string(b)
 }
 
-// baseName returns the file-name portion of a path (after the last '/').
+// baseName returns the file-name portion of a path (after the last separator).
 func baseName(path string) string {
+	path = slashPath(path)
 	if i := strings.LastIndex(path, "/"); i >= 0 {
 		return path[i+1:]
 	}

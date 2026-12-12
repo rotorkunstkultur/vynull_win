@@ -874,10 +874,7 @@ func (h *Handler) handleGetTrackInfo(msg *proto.DBMessage) []*proto.DBMessage {
 	if h.lib != nil {
 		track := h.lib.Track(trackID)
 		if track != nil {
-			relPath = track.FilePath
-			if strings.HasPrefix(relPath, h.exportRoot) {
-				relPath = relPath[len(h.exportRoot):]
-			}
+			relPath = deckPath(track.FilePath, h.exportRoot)
 			tID = track.ID
 		}
 	}
@@ -887,15 +884,6 @@ func (h *Handler) handleGetTrackInfo(msg *proto.DBMessage) []*proto.DBMessage {
 			Args: []proto.DBArg{proto.ArgI32(uint32(msg.Type)), proto.ArgI32(0)},
 		}}
 	}
-	// A Windows drive path (a rekordbox import whose file isn't on this
-	// machine) is sent as rekordbox sends it, "Z:/...", not "/Z:/..." as
-	// stored; any other path is absolute from the export root.
-	if p := strings.TrimPrefix(relPath, "/"); isDrivePath(p) {
-		relPath = p
-	} else if !strings.HasPrefix(relPath, "/") {
-		relPath = "/" + relPath
-	}
-
 	// Look up additional metadata for duration, BPM, key, comment.
 	var duration, tempo, keyID, fileSize uint32
 	var key, comment string
@@ -1013,6 +1001,45 @@ func (h *Handler) handleGetNXS2CuePoints(msg *proto.DBMessage) []*proto.DBMessag
 			proto.ArgI32(cueCount),
 		},
 	}}
+}
+
+// deckPath is the path a deck gets for the track stored at file: absolute from
+// the export root when the file is under it. A Windows drive path outside the
+// root is sent as rekordbox sends it, "Z:/...", not "/Z:/..." as a rekordbox
+// import stores it.
+func deckPath(file, exportRoot string) string {
+	if file == "" {
+		return ""
+	}
+	p := slashPath(file)
+	if root := slashPath(exportRoot); root != "" {
+		prefix := strings.TrimSuffix(root, "/") + "/"
+		// Windows file names ignore case, so a drive root does too.
+		if len(p) > len(prefix) && (p[:len(prefix)] == prefix ||
+			isDrivePath(prefix) && strings.EqualFold(p[:len(prefix)], prefix)) {
+			// Under the root "/" the rest can be a stored drive path.
+			if rest := p[len(prefix):]; !isDrivePath(rest) {
+				return "/" + rest
+			}
+		}
+	}
+	if d := strings.TrimPrefix(p, "/"); isDrivePath(d) {
+		return d
+	}
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return p
+}
+
+// slashPath returns p with "/" separators. A drive path is converted on every
+// system (an import from Windows may be served from Linux); elsewhere only the
+// system's own separator is, as "\" is a legal character in a Linux file name.
+func slashPath(p string) string {
+	if isDrivePath(strings.TrimPrefix(p, "/")) {
+		return strings.ReplaceAll(p, `\`, "/")
+	}
+	return filepath.ToSlash(p)
 }
 
 // isDrivePath reports whether p starts with a Windows drive letter ("Z:/").
