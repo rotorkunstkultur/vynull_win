@@ -4,6 +4,7 @@ package pdb
 
 import (
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -36,16 +37,16 @@ func BuildFolderTree(tracks []*Track, musicRoot string) (*FolderNode, []*FolderN
 
 	for _, t := range tracks {
 		// Get the path relative to musicRoot.
-		relPath := t.FilePath
-		if strings.HasPrefix(relPath, "/") {
-			relPath = relPath[1:]
-		}
+		// Tree paths use "/" and are walked with package path: filepath.Dir
+		// never gets above a Windows drive or share root. A drive stays as
+		// the top folder, so equal directories on two drives stay apart.
+		relPath := strings.TrimLeft(filepath.ToSlash(t.FilePath), "/")
 		// Strip "Contents/" prefix if present (from USB layout).
 		if strings.HasPrefix(relPath, "Contents/") {
 			relPath = relPath[len("Contents/"):]
 		}
 
-		dir := filepath.Dir(relPath)
+		dir := path.Dir(relPath)
 		if dir == "." {
 			dir = ""
 		}
@@ -92,7 +93,7 @@ func ensureDir(dirs map[string]*FolderNode, root *FolderNode, dirPath string, ne
 	}
 
 	// Ensure parent exists first.
-	parent := filepath.Dir(dirPath)
+	parent := path.Dir(dirPath)
 	if parent == "." {
 		parent = ""
 	}
@@ -101,7 +102,7 @@ func ensureDir(dirs map[string]*FolderNode, root *FolderNode, dirPath string, ne
 	// Create this directory node.
 	node := &FolderNode{
 		ID:   *nextID,
-		Name: filepath.Base(dirPath),
+		Name: path.Base(dirPath),
 	}
 	*nextID++
 
