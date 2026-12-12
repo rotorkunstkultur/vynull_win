@@ -35,7 +35,13 @@ func TestQueuedAnalysisKeepsImportedResult(t *testing.T) {
 		return &analysis.Result{BPM: 99}
 	}
 	srv := &Server{Library: lib, Analysis: store}
-	store.OnAnalyzed = srv.applyAnalysisToTrack // main wires the dbserver's, a superset
+	// The queue drops a job before it calls OnAnalyzed, so an idle queue does
+	// not mean the write-back is done: wait for it.
+	written := make(chan struct{})
+	store.OnAnalyzed = func(id uint32, r *analysis.Result) {
+		srv.applyAnalysisToTrack(id, r) // main wires the dbserver's, a superset
+		close(written)
+	}
 
 	// The import stores rekordbox's analysis for track 1 and locks it.
 	store.Set(1, &analysis.Result{BPM: 128})
@@ -47,7 +53,11 @@ func TestQueuedAnalysisKeepsImportedResult(t *testing.T) {
 	if !srv.tryQueueAnalysis(2, "") {
 		t.Fatal("track 2 was not queued")
 	}
-	waitIdle(t, store)
+	select {
+	case <-written:
+	case <-time.After(5 * time.Second):
+		t.Fatal("track 2's analysis was never written back")
+	}
 
 	mu.Lock()
 	defer mu.Unlock()
