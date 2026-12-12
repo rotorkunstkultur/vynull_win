@@ -100,6 +100,7 @@ type Result struct {
 	CacheVersion     int // must match cacheVersion or result is stale
 	BPM              float64
 	Duration         uint16    // seconds
+	DurationMs       float64   // the decoded length, unrounded; 0 in imports and older cache entries
 	KeyCamelot       string    // e.g., "8A", "11B"
 	KeyStandard      string    // e.g., "Am", "Eb"
 	Artwork          []byte    // JPEG artwork data
@@ -756,6 +757,7 @@ func AnalyzeTrackContext(ctx context.Context, filePath string) (*Result, error) 
 	r := &Result{
 		CacheVersion: cacheVersion,
 		Duration:     uint16(float64(len(samples)) / float64(AnalysisRate)),
+		DurationMs:   float64(len(samples)) * 1000 / float64(AnalysisRate),
 		Artwork:      ExtractArtwork(filePath),
 	}
 	beatResult, err := analyzeGridInto(ctx, r, samples, filePath)
@@ -785,6 +787,7 @@ func Reanalyze(filePath string, existing *Result, parts ReanalyzeParts) (*Result
 	r := &clone
 	r.CacheVersion = cacheVersion
 	r.Duration = uint16(float64(len(samples)) / float64(AnalysisRate))
+	r.DurationMs = float64(len(samples)) * 1000 / float64(AnalysisRate)
 	r.WaveLeadMs = DecodeLeadMs(filePath)
 
 	switch parts {

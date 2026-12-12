@@ -106,3 +106,17 @@ func TestLibraryGridRejectsNonFinite(t *testing.T) {
 		}
 	}
 }
+
+func TestSetGridFractionalLastSecond(t *testing.T) {
+	// A 10.9 s track, which Duration calls 10 s: exactly, and from a cache
+	// entry that only has the old grid to go by.
+	for name, r := range map[string]*Result{
+		"exact length": {BPM: 120, Duration: 10, DurationMs: 10900},
+		"old grid":     {BPM: 120, Duration: 10, Beats: []float64{100, 600, 10600}},
+	} {
+		setGrid(r, 120, 0)
+		if last := r.Beats[len(r.Beats)-1]; last != 10500 {
+			t.Errorf("%s: last beat at %v ms, want 10500", name, last)
+		}
+	}
+}

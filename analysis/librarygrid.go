@@ -47,10 +47,19 @@ func setGrid(r *Result, bpm, anchorMs float64) {
 	if first < 0 {
 		first += period
 	}
+	// Without the exact length, Duration is rounded down to a second, so go at
+	// least as far as the grid being replaced did.
+	end, last := r.DurationMs, 0.0
+	if end == 0 {
+		end = float64(r.Duration) * 1000
+		if n := len(r.Beats); n > 0 {
+			last = r.Beats[n-1]
+		}
+	}
 	var beats []float64
 	for i := 0; ; i++ {
 		t := first + float64(i)*period
-		if t >= float64(r.Duration)*1000 {
+		if t >= end && t > last {
 			break
 		}
 		beats = append(beats, t)
