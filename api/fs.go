@@ -24,8 +24,9 @@ type fsEntry struct {
 // fsBrowseRoots returns the directories the file browser may start from and
 // must stay within. This keeps the browser (which is reachable by anyone who
 // can reach the unauthenticated API) from exposing the whole server
-// filesystem, while still covering where music usually lives. Typing a path
-// into the add-tracks field still works for anything outside these.
+// filesystem, while still covering where music usually lives. On Windows that
+// is every drive, so all local files are browsable there. Typing a path into
+// the add-tracks field still works for anything outside these.
 func (s *Server) fsBrowseRoots() []string {
 	seen := map[string]bool{}
 	var roots []string
@@ -54,7 +55,7 @@ func (s *Server) fsBrowseRoots() []string {
 	if home, err := os.UserHomeDir(); err == nil {
 		add(home)
 	}
-	for _, m := range []string{"/media", "/mnt", "/run/media"} {
+	for _, m := range systemRoots() {
 		add(m)
 	}
 	return roots
@@ -63,7 +64,13 @@ func (s *Server) fsBrowseRoots() []string {
 // withinRoots reports whether resolved is one of, or nested under, a root.
 func withinRoots(resolved string, roots []string) bool {
 	for _, r := range roots {
-		if resolved == r || strings.HasPrefix(resolved, r+string(os.PathSeparator)) {
+		prefix := r + string(os.PathSeparator)
+		// A Windows drive root (D:\) already ends in the separator. VolumeName
+		// is empty elsewhere.
+		if filepath.VolumeName(r) != "" && strings.HasSuffix(r, string(os.PathSeparator)) {
+			prefix = r
+		}
+		if resolved == r || strings.HasPrefix(resolved, prefix) {
 			return true
 		}
 	}
