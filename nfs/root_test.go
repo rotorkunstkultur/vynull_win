@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -76,6 +77,40 @@ func TestLookupStaysInExportRoot(t *testing.T) {
 	for _, path := range []string{"../music2/secret.mp3", "../music/a.mp3/../../music2/secret.mp3"} {
 		if got, err := c.ReadFile("/C/", path); !notFound(err) {
 			t.Errorf("read %s: %q, %v; want not found", path, got, err)
+		}
+	}
+}
+
+// TestLookupNames looks up names whose UTF-16LE form is a single code unit, a
+// surrogate pair, or has no 0x00 byte to tell it from plain bytes.
+func TestLookupNames(t *testing.T) {
+	root := t.TempDir()
+	paths := []string{"A", "A/b", "é", "中", "𝄞", "x/a𝄞.mp3", "日本/曲"}
+	for _, p := range paths[1:] {
+		writeFile(t, filepath.Join(root, filepath.FromSlash(p)))
+	}
+	c := testClient(t, root)
+	for _, p := range paths[1:] {
+		if got, err := c.ReadFile("/C/", p); err != nil || string(got) != "audio" {
+			t.Errorf("read %q: %q, %v", p, got, err)
+		}
+	}
+}
+
+// TestLookupNameCandidates checks that a client sending plain bytes is still
+// understood.
+func TestLookupNameCandidates(t *testing.T) {
+	for _, tc := range []struct {
+		raw  []byte
+		want []string
+	}{
+		{encodeUTF16LE("A"), []string{"A"}},
+		{encodeUTF16LE("a𝄞"), []string{"a𝄞"}},
+		{[]byte("a.mp3"), []string{"a.mp3"}},
+		{[]byte("ab"), []string{"扡", "ab"}},
+	} {
+		if got := lookupNames(string(tc.raw)); !slices.Equal(got, tc.want) {
+			t.Errorf("lookupNames(% x) = %q, want %q", tc.raw, got, tc.want)
 		}
 	}
 }
