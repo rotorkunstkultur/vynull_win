@@ -3,6 +3,7 @@
 package library
 
 import (
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -46,5 +47,23 @@ func TestFromPDBCarriesTheExport(t *testing.T) {
 		if got := lib.CategoryID(kind, name); got != id {
 			t.Errorf("%s ID %d, want %d", kind, got, id)
 		}
+	}
+}
+
+// A served export's "/" paths are still found, and relinked, by the paths the
+// system writes (backslashes on Windows).
+func TestFromPDBPathsMatchSystemPaths(t *testing.T) {
+	lib := FromPDB([]*pdb.Track{{ID: 7, FilePath: "/Contents/A/t.mp3"}}, filepath.FromSlash("/usb"))
+	if tr := lib.TrackByPath(filepath.FromSlash("/usb/Contents/A/t.mp3")); tr == nil || tr.ID != 7 {
+		t.Fatalf("by system path: %+v, want track 7", tr)
+	}
+	if n, _ := lib.RemapPaths(filepath.FromSlash("/usb/Contents"), "/moved"); n != 1 {
+		t.Fatalf("remapped %d tracks, want 1", n)
+	}
+	if got := lib.Track(7).FilePath; got != "/moved/A/t.mp3" {
+		t.Errorf("relinked to %q", got)
+	}
+	if lib.TrackByPath("/usb/Contents/A/t.mp3") != nil || lib.TrackByPath("/moved/A/t.mp3") == nil {
+		t.Error("path index not moved with the relink")
 	}
 }
