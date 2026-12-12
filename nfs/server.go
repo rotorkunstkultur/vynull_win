@@ -13,7 +13,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -249,7 +248,8 @@ type Server struct {
 // NewServer creates an NFS server exporting the given directory.
 func NewServer(exportRoot string) *Server {
 	return &Server{
-		exportRoot: exportRoot,
+		// Cleaned as LOOKUP results are, so that the two compare.
+		exportRoot: filepath.Clean(exportRoot),
 		handles:    newFileHandleMap(),
 		files:      newFileCache(),
 		transcoder: newMP3Transcoder(),
@@ -616,30 +616,30 @@ func (s *Server) nfsLookup(hdr *rpcHeader) []byte {
 		}
 	}
 
-	childPath := filepath.Clean(filepath.Join(dirPath, name))
+	child, ok := childPath(s.exportRoot, dirPath, name)
 	// Prevent path traversal outside the export root.
-	if !strings.HasPrefix(childPath, s.exportRoot) {
-		dlog.Warnf("nfs: LOOKUP %q in %q: path traversal blocked (resolved to %q)", name, dirPath, childPath)
+	if !ok {
+		dlog.Warnf("nfs: LOOKUP %q in %q: path traversal blocked (resolved to %q)", name, dirPath, child)
 		w := buildRPCReply(hdr.XID)
 		w.putU32(nfsNoEnt)
 		return w.bytes()
 	}
-	dlog.Debugf("nfs: LOOKUP %q in %q -> %q", name, dirPath, childPath)
-	info, err := os.Stat(childPath)
+	dlog.Debugf("nfs: LOOKUP %q in %q -> %q", name, dirPath, child)
+	info, err := os.Stat(child)
 	if err != nil {
-		dlog.Debugf("nfs: LOOKUP %q: %v", childPath, err)
+		dlog.Debugf("nfs: LOOKUP %q: %v", child, err)
 		w := buildRPCReply(hdr.XID)
 		w.putU32(nfsNoEnt)
 		return w.bytes()
 	}
 
-	s.files.checkCurrent(childPath, info)
-	childFH := s.handles.GetOrCreate(childPath)
+	s.files.checkCurrent(child, info)
+	childFH := s.handles.GetOrCreate(child)
 
 	w := buildRPCReply(hdr.XID)
 	w.putU32(nfsOK)
 	w.putFH(childFH)
-	s.putFAttr(w, info, childPath)
+	s.putFAttr(w, info, child)
 	resp := w.bytes()
 
 	dlog.Tracef("nfs: LOOKUP OK %q size=%d isdir=%v fh=%x resp_hex=%x",
@@ -808,6 +808,12 @@ func (s *Server) nfsStatFS(hdr *rpcHeader) []byte {
 	w.putU32(16000000) // bfree: free (~8GB)
 	w.putU32(16000000) // bavail: available (~8GB)
 	return w.bytes()
+}
+
+// within reports whether p is root or inside it. Both are clean paths.
+func within(root, p string) bool {
+	rel, err := filepath.Rel(root, p)
+	return err == nil && filepath.IsLocal(rel)
 }
 
 // putFAttr writes NFS v2 file attributes: info's, with the MP3's size for a
