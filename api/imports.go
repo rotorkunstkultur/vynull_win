@@ -77,6 +77,15 @@ func isHex64(s string) bool {
 	return true
 }
 
+// unquotePath drops the double quotes around a path pasted with Explorer's
+// "Copy as path". Anything else is returned unchanged.
+func unquotePath(p string) string {
+	if len(p) >= 2 && p[0] == '"' && p[len(p)-1] == '"' {
+		return p[1 : len(p)-1]
+	}
+	return p
+}
+
 // handleImportRekordbox imports tracks (and optionally playlists/tags)
 // from a rekordbox XML export OR a rekordbox 6 master.db. The body
 // chooses which path:
@@ -117,6 +126,8 @@ func (s *Server) handleImportRekordbox(w http.ResponseWriter, r *http.Request) {
 		jsonError(w, "invalid JSON: "+err.Error(), http.StatusBadRequest)
 		return
 	}
+	req.Path = unquotePath(req.Path)
+	req.RemapFrom, req.RemapTo = unquotePath(req.RemapFrom), unquotePath(req.RemapTo)
 	if req.Path == "" {
 		jsonError(w, "path is required", http.StatusBadRequest)
 		return
