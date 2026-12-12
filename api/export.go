@@ -107,7 +107,8 @@ func artworkLookup(lib *library.Library) func(uint32) []byte {
 //	destination   string  required; absolute path on the server
 //	source        string  "all" (default) | "playlist:<id>" | "smart:<id>"
 //	copy_files    bool    true = copy audio (slow, portable);
-//	                      false = symlink (fast, in-place)
+//	                      false = symlink (fast, in-place);
+//	                      Windows always copies
 //
 // Runs the export synchronously and returns when it's complete.
 // Returns 400 for bad input, 404 when the playlist isn't found, 500

@@ -372,7 +372,7 @@ the client assumes the same host (or a shared mount).
 | `--settings` | `<data-dir>/settings.json` | Path to the JSON CDJ settings config |
 | `--import-settings` | | Import rekordbox MYSETTING/DEVSETTING `.DAT` files from a `/PIONEER` dir, then exit |
 | `--generate` | | Generate rekordbox USB structure at this path (no server) |
-| `--copy-files` | `false` | Copy files when generating USB (default: symlink) |
+| `--copy-files` | `false` | Copy files when generating USB (default: symlink; Windows always copies) |
 | `--export-playlist` | | With `--generate`, export only this playlist (by name) |
 | `--replay` | | Replay recorded response packets |
 | `--version` | | Print the version (release tag or dev commit) and exit |
