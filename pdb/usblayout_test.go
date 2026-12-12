@@ -5,6 +5,7 @@ package pdb
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -66,6 +67,62 @@ func TestPrepareUSBLayoutKeepsCollidingNamesApart(t *testing.T) {
 		}
 		if string(got) != files[i] {
 			t.Errorf("%s plays %q, want %q", tr.FilePath, got, files[i])
+		}
+	}
+}
+
+// Without copyFiles the layout links to the sources, except on Windows, where a
+// link needs Developer Mode and the file is copied.
+func TestPrepareUSBLayoutDefaultMode(t *testing.T) {
+	src, out := t.TempDir(), t.TempDir()
+	p := filepath.Join(src, "Track.mp3")
+	if err := os.WriteFile(p, []byte("audio"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	tr := &Track{ID: 1, Artist: "Fixture Artist", Album: "Default", FilePath: p}
+	if err := PrepareUSBLayout([]*Track{tr}, src, out, false); err != nil {
+		t.Fatal(err)
+	}
+
+	dest := filepath.Join(out, filepath.FromSlash(tr.FilePath))
+	info, err := os.Lstat(dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if linked, want := info.Mode()&os.ModeSymlink != 0, runtime.GOOS != "windows"; linked != want {
+		t.Errorf("symlink = %v, want %v", linked, want)
+	}
+	if got, err := os.ReadFile(dest); err != nil || string(got) != "audio" {
+		t.Errorf("exported file reads %q, %v", got, err)
+	}
+}
+
+// Copying over a link left by an earlier export replaces the link and leaves the
+// file it points to alone.
+func TestPrepareUSBLayoutCopyReplacesLink(t *testing.T) {
+	src, out := t.TempDir(), t.TempDir()
+	p, other := filepath.Join(src, "Track.mp3"), filepath.Join(src, "Other.mp3")
+	for f, data := range map[string]string{p: "audio", other: "other"} {
+		if err := os.WriteFile(f, []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dest := filepath.Join(out, "Contents", "Fixture Artist", "Relink", "Track.mp3")
+	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other, dest); err != nil {
+		t.Skipf("cannot create a symlink: %v", err)
+	}
+
+	tr := &Track{ID: 1, Artist: "Fixture Artist", Album: "Relink", FilePath: p}
+	if err := PrepareUSBLayout([]*Track{tr}, src, out, true); err != nil {
+		t.Fatal(err)
+	}
+
+	for f, want := range map[string]string{dest: "audio", other: "other"} {
+		if got, err := os.ReadFile(f); err != nil || string(got) != want {
+			t.Errorf("%s reads %q, %v; want %q", filepath.Base(f), got, err, want)
 		}
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -1351,7 +1352,9 @@ func reencodeAudio(src, dst string) error {
 
 // PrepareUSBLayout copies music files into the Contents/ directory structure
 // and updates track FilePath/FileName fields to the USB-relative paths.
-// If copyFiles is false, creates symlinks instead (faster for testing).
+// If copyFiles is false, creates symlinks instead (faster for testing), except
+// on Windows, which always copies: symlinks there need Developer Mode or an
+// elevated process.
 func PrepareUSBLayout(tracks []*Track, srcDir, outDir string, copyFiles bool) error {
 	contentsDir := filepath.Join(outDir, "Contents")
 	now := time.Now().Format("2006-01-02")
@@ -1467,10 +1470,17 @@ func PrepareUSBLayout(tracks []*Track, srcDir, outDir string, copyFiles bool) er
 					t.Bitrate = uint32(int64(t.FileSize) * 8 / int64(t.Duration))
 				}
 			}
-		case copyFiles:
+		case copyFiles || runtime.GOOS == "windows":
 			data, err := os.ReadFile(t.FilePath)
 			if err != nil {
 				return fmt.Errorf("read %s: %w", t.FilePath, err)
+			}
+			// An earlier symlinked export leaves a link here, and writing
+			// through it would overwrite whatever file it points to.
+			if info, err := os.Lstat(destPath); err == nil && info.Mode()&os.ModeSymlink != 0 {
+				if err := os.Remove(destPath); err != nil {
+					return fmt.Errorf("remove link %s: %w", destPath, err)
+				}
 			}
 			if err := os.WriteFile(destPath, data, 0o644); err != nil {
 				return fmt.Errorf("write %s: %w", destPath, err)
