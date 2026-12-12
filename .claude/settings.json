@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(go build *)", "Bash(go vet *)", "Bash(go test *)", "Bash(go run *)", "Bash(go mod *)",
+      "Bash(GOOS=windows go build *)", "Bash(GOOS=windows go vet *)", "Bash(GOOS=windows go test *)",
+      "Bash(gofmt *)", "Bash(make build)", "Bash(make e2e)",
+      "Bash(git status *)", "Bash(git diff *)", "Bash(git log *)", "Bash(git show *)", "Bash(git fetch *)",
+      "Bash(git add *)", "Bash(git commit *)", "Bash(TZ=UTC git commit *)", "Bash(git rebase *)",
+      "Bash(git merge --ff-only *)", "Bash(git worktree *)", "Bash(git branch *)", "Bash(git switch *)",
+      "Bash(git push -u origin HEAD)", "Bash(git push --force-with-lease)", "Bash(git push)",
+      "Bash(gh issue *)", "Bash(gh pr *)", "Bash(gh run *)", "Bash(gh label list *)",
+      "Bash(codex review *)", "Bash(hc *)"
+    ]
+  }
+}
