@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -73,7 +74,7 @@ type traktorInfo struct {
 	Comment     string `xml:"COMMENT,attr"`
 	Label       string `xml:"LABEL,attr"`
 	Remixer     string `xml:"REMIXER,attr"`
-	Key         string `xml:"KEY,attr"` // text key, e.g. "Am" (may be empty)
+	Key         string `xml:"KEY,attr"` // text key, e.g. "Am" or Open Key "1m" (may be empty)
 	Playtime    int    `xml:"PLAYTIME,attr"`
 	ImportDate  string `xml:"IMPORT_DATE,attr"`
 	ReleaseDate string `xml:"RELEASE_DATE,attr"`
@@ -267,6 +268,9 @@ func traktorEntryToLibrary(t *traktorEntry, path string) *Track {
 		year = rd.Year()
 	}
 	key := t.Info.Key
+	if name := openKeyName(key); name != "" {
+		key = name
+	}
 	if key == "" && t.MusicalKey != nil {
 		key = traktorKeyName(t.MusicalKey.Value)
 	}
@@ -305,6 +309,24 @@ func traktorKeyName(v int) string {
 		return ""
 	}
 	return traktorKeyNames[v]
+}
+
+var openKeyRe = regexp.MustCompile(`^0?([1-9]|1[0-2])([dDmM])$`)
+
+// openKeyName converts an Open Key value ("1d" to "12d" major, "1m" to "12m"
+// minor) to the standard name the rest of the app understands. 1d is C and 1m
+// is Am, and each step up is a fifth. Returns "" for anything else.
+func openKeyName(s string) string {
+	m := openKeyRe.FindStringSubmatch(strings.TrimSpace(s))
+	if m == nil {
+		return ""
+	}
+	n, _ := strconv.Atoi(m[1])
+	root, ring := 0, 0 // C, major
+	if strings.EqualFold(m[2], "m") {
+		root, ring = 9, 12 // A, minor
+	}
+	return traktorKeyNames[ring+(root+7*(n-1))%12]
 }
 
 func traktorNodeToImport(n *traktorNode, idMap map[string]uint32) PlaylistImport {

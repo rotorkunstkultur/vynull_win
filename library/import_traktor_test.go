@@ -3,6 +3,7 @@
 package library
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -146,5 +147,55 @@ func TestImportTraktorNML(t *testing.T) {
 	peak := gigs.Children[0]
 	if peak.Name != "Peak" || len(peak.TrackIDs) != 1 || peak.TrackIDs[0] != tr.ID {
 		t.Errorf("peak: %+v (want 1 track = %d)", peak, tr.ID)
+	}
+}
+
+// Traktor's text KEY can be in Open Key notation. It must be read as a key, and
+// still win over MUSICAL_KEY.
+func TestTraktorOpenKey(t *testing.T) {
+	// Every Open Key value in wheel order, 1 to 12.
+	major := []string{"C", "G", "D", "A", "E", "B", "Gb", "Db", "Ab", "Eb", "Bb", "F"}
+	minor := []string{"Am", "Em", "Bm", "Gbm", "Dbm", "Abm", "Ebm", "Bbm", "Fm", "Cm", "Gm", "Dm"}
+	want := map[string]string{
+		"08m": "Bbm", "1D": "C", " 8m ": "Bbm",
+		// Other notations and free text stay as they are.
+		"Am": "Am", "8A": "8A", "13m": "13m", "0d": "0d",
+	}
+	for i := range major {
+		want[fmt.Sprintf("%dd", i+1)] = major[i]
+		want[fmt.Sprintf("%dm", i+1)] = minor[i]
+	}
+	for in, out := range want {
+		e := &traktorEntry{Info: traktorInfo{Key: in}, MusicalKey: &traktorKey{Value: 2}}
+		if got := traktorEntryToLibrary(e, "/a.mp3").Key; got != out {
+			t.Errorf("KEY=%q: got %q, want %q", in, got, out)
+		}
+	}
+}
+
+func TestImportTraktorOpenKey(t *testing.T) {
+	dir := t.TempDir()
+	nml := filepath.Join(dir, "collection.nml")
+	doc := `<NML VERSION="19"><COLLECTION ENTRIES="2">
+		<ENTRY TITLE="Minor"><LOCATION DIR="/:m/:" FILE="a.mp3"></LOCATION>
+			<INFO KEY="8m"></INFO><MUSICAL_KEY VALUE="21"></MUSICAL_KEY></ENTRY>
+		<ENTRY TITLE="Major"><LOCATION DIR="/:m/:" FILE="b.mp3"></LOCATION>
+			<INFO KEY="1d"></INFO></ENTRY>
+	</COLLECTION></NML>`
+	if err := os.WriteFile(nml, []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lib := NewLibrary(nil, nil)
+	if _, err := ImportTraktorNML(lib, nml); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]string{"/m/a.mp3": "Bbm", "/m/b.mp3": "C"} {
+		tr := lib.TrackByPath(path)
+		if tr == nil {
+			t.Fatalf("%s not imported", path)
+		}
+		if tr.Key != want {
+			t.Errorf("%s: key %q, want %q", path, tr.Key, want)
+		}
 	}
 }
