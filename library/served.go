@@ -10,7 +10,9 @@ import (
 
 // A library over a music dir (see UseOverlay) is served to decks from that
 // directory alone: the NFS server exports nothing else, so a track outside it
-// cannot be loaded. Such a track is flagged Unservable.
+// cannot be loaded. Without a music dir the server exports the whole machine,
+// which on Windows leaves out network shares (\\nas\share): a deck's path
+// cannot name one. Such a track is flagged Unservable.
 
 // unservedReport counts the tracks flagged since the last warning.
 type unservedReport struct {
@@ -29,11 +31,24 @@ func outside(dir, path string) bool {
 	return err != nil || !filepath.IsLocal(rel)
 }
 
+// onShare reports whether path is on a Windows network share, or in another
+// form that has no drive letter ("\\?\C:\"). No path is one elsewhere.
+func onShare(path string) bool {
+	return len(filepath.VolumeName(path)) > len("C:")
+}
+
 // flagServableLocked sets t's Unservable flag from its path. Caller must hold
 // l.mu.
 func (l *Library) flagServableLocked(t *Track) {
 	was := t.Unservable
-	t.Unservable = l.servedDir != "" && t.FilePath != "" && outside(l.servedDir, t.FilePath)
+	switch {
+	case t.FilePath == "":
+		t.Unservable = false
+	case l.servedDir != "": // a music dir on a share serves what is in it
+		t.Unservable = outside(l.servedDir, t.FilePath)
+	default:
+		t.Unservable = onShare(t.FilePath)
+	}
 	if t.Unservable && !was {
 		if l.unserved.n == 0 {
 			l.unserved.first = t.FilePath
@@ -49,7 +64,11 @@ func (l *Library) warnUnservable() {
 	r, dir := l.unserved, l.servedDir
 	l.unserved = unservedReport{}
 	l.mu.Unlock()
-	if r.n > 0 {
+	switch {
+	case r.n == 0:
+	case dir == "":
+		dlog.Warnf("library: %d track(s) on network shares cannot be loaded on decks (map the share to a drive letter), e.g. %s", r.n, r.first)
+	default:
 		dlog.Warnf("library: %d track(s) outside the music dir %s cannot be loaded on decks, e.g. %s", r.n, dir, r.first)
 	}
 }

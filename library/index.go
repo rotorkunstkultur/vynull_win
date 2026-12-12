@@ -433,6 +433,7 @@ func (l *Library) SetDBPath(path string) {
 		l.saver = saver.New("library", saver.Interval, l.writeTracks)
 	}
 	l.loadFromDisk()
+	l.warnUnservable()
 	l.loadHotCueBanks()
 	l.loadTagList()
 	l.loadColorNames()
