@@ -30,7 +30,6 @@ What this fork is, where it started, and the rules the work follows. Changes rar
 - Paths: what goes to a deck, or into the library's stick-style fields, uses `/`. What goes to the operating system uses `filepath`.
 - Deck-facing changes (protocol, load path, NFS, analysis output) count as verified only after a test on real hardware, with deck model and firmware recorded in the session file.
 - Upstream's conventions apply (`CONTRIBUTING.md`): SPDX header on new source files, commit subjects with a lowercase area prefix (`nfs: …`), commit with `TZ=UTC`, focused changes.
-- `CLAUDE.md` and `docs/windows-port/` belong to this fork; leave them out of pull requests to upstream.
 
 ## Commands
 
@@ -52,8 +51,7 @@ Record as: date, decision, why.
 - 2026-12-12: Fork issues are the work-item tracker, one per roadmap row. Why: parallel sessions need live state that is not a file they all edit.
 - 2026-12-12: A session is a branch, a git worktree and a Claude session in an `hc` terminal; at most 2 at once. Why: sessions stay attachable and can be hinted; two keeps rebasing low while `nfs`, `api` and `library` items overlap.
 - 2026-12-12: `/conductor` squash-merges into the fork's `main` on its own once CI is green and the codex review is applied. Deck-facing items merge too, but stay open as `needs-hardware` and `merged` until tested on real decks.
-
-Open: roadmap item W0.3 (send fixes upstream, or keep them fork-only).
+- 2026-12-12: Fixes stay in this fork; no pull requests or issues go to upstream (W0.3). Why: the owner's decision.
 
 ## Parked
 
