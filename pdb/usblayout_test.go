@@ -24,8 +24,10 @@ func TestPrepareUSBLayoutKeepsCollidingNamesApart(t *testing.T) {
 		long + " (Mix A).mp3",
 		long + " (Mix B).mp3",
 		long + " (Mix C).mp3",
-		"Case Test.mp3",
-		"CASE TEST.mp3",
+		// Separate folders: on a case-insensitive filesystem the two
+		// sources would otherwise be one file.
+		"one/Case Test.mp3",
+		"two/CASE TEST.mp3",
 		"one/Same Name.mp3",
 		"two/Same Name.mp3",
 	}
