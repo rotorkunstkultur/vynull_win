@@ -3,6 +3,7 @@
 package library
 
 import (
+	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -43,5 +44,23 @@ func TestImportTraktorGridMarker(t *testing.T) {
 	}
 	if len(bundle.Cues) != 1 || bundle.Cues[0].HotCue != 1 || bundle.Cues[0].TimeMs != 251 {
 		t.Errorf("cues = %+v, want only the pad 1 grid marker", bundle.Cues)
+	}
+}
+
+func TestTraktorGridNonFinite(t *testing.T) {
+	for _, c := range []struct {
+		grid, tempo, start, want float64
+	}{
+		{math.NaN(), 120, 10, 120}, // the track's tempo stands in
+		{math.Inf(1), 120, 10, 120},
+		{0, math.NaN(), 10, 0},
+		{128, 120, math.NaN(), 0},
+		{128, 120, math.Inf(-1), 0},
+	} {
+		e := &traktorEntry{Tempo: traktorTempo{BPM: c.tempo}, Cues: []traktorCue{{Type: traktorCueTypeGrid, Start: c.start}}}
+		e.Cues[0].Grid.BPM = c.grid
+		if bpm, _ := traktorGrid(e); bpm != c.want {
+			t.Errorf("grid %v, tempo %v, start %v: BPM %v, want %v", c.grid, c.tempo, c.start, bpm, c.want)
+		}
 	}
 }

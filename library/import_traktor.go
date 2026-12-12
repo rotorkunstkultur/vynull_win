@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"regexp"
 	"strconv"
@@ -204,7 +205,7 @@ func importTraktorNML(lib *Library, nmlPath string, remap PathRemap) (*ImportBun
 
 // traktorGrid returns the tempo and position of a track's beat grid: its
 // earliest grid marker, at the marker's own BPM or else the track's. The BPM is
-// 0 if there is no marker or no tempo.
+// 0 if there is no marker, or no usable tempo or position.
 func traktorGrid(t *traktorEntry) (bpm, anchorMs float64) {
 	var first *traktorCue
 	for i := range t.Cues {
@@ -216,13 +217,18 @@ func traktorGrid(t *traktorEntry) (bpm, anchorMs float64) {
 		return 0, 0
 	}
 	bpm = first.Grid.BPM
-	if bpm <= 0 {
+	if !positiveFinite(bpm) {
 		bpm = t.Tempo.BPM
 	}
-	if bpm <= 0 {
+	// NaN and Inf parse as numbers, but the library can't be saved with them.
+	if !positiveFinite(bpm) || math.IsNaN(first.Start) || math.IsInf(first.Start, 0) {
 		return 0, 0
 	}
 	return bpm, first.Start
+}
+
+func positiveFinite(v float64) bool {
+	return v > 0 && !math.IsInf(v, 1)
 }
 
 // traktorCues converts a track's CUE_V2 markers to the neutral ImportedCue

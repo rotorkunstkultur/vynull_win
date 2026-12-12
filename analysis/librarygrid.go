@@ -21,7 +21,9 @@ func (s *Store) pendingGrid(trackID uint32, r *Result) (bpm, anchorMs float64, o
 		return 0, 0, false
 	}
 	bpm, anchorMs = s.LibraryGrid(trackID)
-	if bpm < minGridBPM || bpm > maxGridBPM {
+	// Written so that a NaN tempo fails too. An anchor that isn't finite would
+	// give beats that never reach the end of the track.
+	if !(bpm >= minGridBPM && bpm <= maxGridBPM) || math.IsNaN(anchorMs) || math.IsInf(anchorMs, 0) {
 		return 0, 0, false
 	}
 	if bpm == r.LibraryGridBPM && anchorMs == r.LibraryGridAnchorMs {

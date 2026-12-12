@@ -4,6 +4,7 @@ package analysis
 
 import (
 	"encoding/binary"
+	"math"
 	"testing"
 )
 
@@ -91,5 +92,17 @@ func TestLibraryGrid(t *testing.T) {
 	s.Set(1, detected())
 	if got := s.Get(1); got.BPM != 120 {
 		t.Errorf("locked grid replaced: BPM %v", got.BPM)
+	}
+}
+
+func TestLibraryGridRejectsNonFinite(t *testing.T) {
+	nan, inf := math.NaN(), math.Inf(1)
+	for _, grid := range [][2]float64{{nan, 0}, {inf, 0}, {128, nan}, {128, inf}, {128, -inf}} {
+		s := NewStore()
+		s.LibraryGrid = func(uint32) (float64, float64) { return grid[0], grid[1] }
+		s.Set(1, detected())
+		if got := s.Get(1); got.BPM != 120 {
+			t.Errorf("grid %v applied: BPM %v", grid, got.BPM)
+		}
 	}
 }
