@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -570,6 +571,24 @@ func (s *Server) nfsGetAttr(hdr *rpcHeader) []byte {
 	return w.bytes()
 }
 
+// lookupNames returns what the name in a LOOKUP may stand for, likeliest first.
+// A CDJ sends UTF-16LE, other clients plain bytes. A 0x00 byte cannot occur in
+// a plain name, so it settles the question. Without one (a name made only of
+// characters such as "中" or "𝄞") an even length can be either.
+func lookupNames(raw string) []string {
+	if len(raw) < 2 {
+		return []string{raw}
+	}
+	if strings.IndexByte(raw, 0) >= 0 {
+		name := decodeUTF16LE([]byte(raw[:len(raw)&^1]))
+		return []string{strings.ReplaceAll(name, "\x00", "")}
+	}
+	if len(raw)%2 != 0 {
+		return []string{raw}
+	}
+	return []string{decodeUTF16LE([]byte(raw)), raw}
+}
+
 func (s *Server) nfsLookup(hdr *rpcHeader) []byte {
 	r := newXDRReader(hdr.body)
 	dirFH, err := r.fh()
@@ -585,24 +604,8 @@ func (s *Server) nfsLookup(hdr *rpcHeader) []byte {
 
 	dlog.Tracef("nfs: LOOKUP raw body (%d bytes): %x", len(hdr.body), hdr.body[:min(len(hdr.body), 80)])
 
-	// Detect UTF-16LE vs ASCII. CDJ sends UTF-16LE (every other byte is 0x00
-	// for ASCII chars). Linux sends plain ASCII.
-	name := rawName
-	if len(rawName) >= 4 && rawName[1] == 0x00 {
-		// UTF-16LE: second byte of first char is 0x00
-		runes := make([]rune, 0, len(rawName)/2)
-		for i := 0; i < len(rawName)-1; i += 2 {
-			c := uint16(rawName[i+1])<<8 | uint16(rawName[i])
-			if c == 0 {
-				continue
-			}
-			runes = append(runes, rune(c))
-		}
-		if len(runes) > 0 {
-			name = string(runes)
-		}
-	}
-	// else: treat as ASCII (already correct)
+	names := lookupNames(rawName)
+	name := names[0]
 
 	dirPath, ok := s.handles.Resolve(dirFH)
 	if !ok {
@@ -616,18 +619,25 @@ func (s *Server) nfsLookup(hdr *rpcHeader) []byte {
 		}
 	}
 
-	child, ok := childPath(s.exportRoot, dirPath, name)
-	// Prevent path traversal outside the export root.
-	if !ok {
-		dlog.Warnf("nfs: LOOKUP %q in %q: path traversal blocked (resolved to %q)", name, dirPath, child)
-		w := buildRPCReply(hdr.XID)
-		w.putU32(nfsNoEnt)
-		return w.bytes()
+	var child string
+	var info os.FileInfo
+	for _, n := range names {
+		p, ok := childPath(s.exportRoot, dirPath, n)
+		// Prevent path traversal outside the export root.
+		if !ok {
+			dlog.Warnf("nfs: LOOKUP %q in %q: path traversal blocked (resolved to %q)", n, dirPath, p)
+			continue
+		}
+		dlog.Debugf("nfs: LOOKUP %q in %q -> %q", n, dirPath, p)
+		fi, err := os.Stat(p)
+		if err != nil {
+			dlog.Debugf("nfs: LOOKUP %q: %v", p, err)
+			continue
+		}
+		name, child, info = n, p, fi
+		break
 	}
-	dlog.Debugf("nfs: LOOKUP %q in %q -> %q", name, dirPath, child)
-	info, err := os.Stat(child)
-	if err != nil {
-		dlog.Debugf("nfs: LOOKUP %q: %v", child, err)
+	if info == nil {
 		w := buildRPCReply(hdr.XID)
 		w.putU32(nfsNoEnt)
 		return w.bytes()
