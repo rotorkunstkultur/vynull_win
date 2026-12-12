@@ -3,8 +3,8 @@
 # Nightly builds. Once a day, if main has changed since the last nightly and
 # isn't a release, test it more thoroughly than CI does (every test, with
 # ffmpeg and dbus installed so none skips, under the race detector, then the
-# end-to-end suite), build the same static Linux binaries as a release
-# (amd64 + arm64), and publish them as that day's prerelease,
+# end-to-end suite), build the same static binaries as a release (Linux
+# amd64 + arm64, Windows amd64), and publish them as that day's prerelease,
 # nightly-YYYY-MM-DD. The newest NIGHTLY_KEEP are kept. A nightly reports the
 # commit it was built from (vynull --version, the web UI's status bar) and
 # comes with a SHA256SUMS file and a build provenance attestation.
@@ -80,7 +80,10 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        goarch: [amd64, arm64]
+        include:
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }
+          - { goos: windows, goarch: amd64 }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -94,20 +97,28 @@ jobs:
       - name: Build
         env:
           CGO_ENABLED: '0' # no cgo: fully static, portable binaries
-          GOOS: linux
+          GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
           DATE: ${{ needs.check.outputs.date }}
         run: |
           # No version stamped by hand: the toolchain derives one from the
           # nearest tag and the commit, e.g. v0.6.1-0.20261029192143-168bbc3b5ad8
           # (see internal/buildinfo).
-          go build -trimpath -ldflags="-s -w" -o vynull .
-          tar -czf "vynull-nightly-${DATE}-linux-${GOARCH}.tar.gz" vynull LICENSE README.md
+          bin="vynull$(go env GOEXE)"
+          go build -trimpath -ldflags="-s -w" -o "$bin" .
+          name="vynull-nightly-${DATE}-${GOOS}-${GOARCH}"
+          if [ "$GOOS" = windows ]; then
+            zip "$name.zip" "$bin" LICENSE README.md scripts/windows-firewall.ps1
+          else
+            tar -czf "$name.tar.gz" "$bin" LICENSE README.md
+          fi
 
       - uses: actions/upload-artifact@v7
         with:
-          name: vynull-nightly-${{ matrix.goarch }}
-          path: 'vynull-nightly-*.tar.gz'
+          name: vynull-nightly-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: |
+            vynull-nightly-*.tar.gz
+            vynull-nightly-*.zip
           if-no-files-found: error
 
   publish:
@@ -134,11 +145,13 @@ jobs:
 
       - name: Checksums
         working-directory: dist
-        run: sha256sum vynull-nightly-*.tar.gz > SHA256SUMS
+        run: sha256sum vynull-nightly-*.tar.gz vynull-nightly-*.zip > SHA256SUMS
 
       - uses: actions/attest-build-provenance@v4
         with:
-          subject-path: 'dist/vynull-nightly-*.tar.gz'
+          subject-path: |
+            dist/vynull-nightly-*.tar.gz
+            dist/vynull-nightly-*.zip
 
       - name: Publish
         run: .github/nightly.sh publish
