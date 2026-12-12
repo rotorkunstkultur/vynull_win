@@ -48,7 +48,7 @@ The live state of an item (ready, in progress, waiting for a person) is on its i
 
 | ID | Issue | Item | Status | Done when |
 |---|---|---|---|---|
-| W4.1 | #15 | Python helper venv uses `Scripts\python.exe` and `python` on Windows (`library/import_masterdb.go:510-560`) | todo | `TestHelperDepsInVenv`, `TestHelperReusesExistingVenv` pass; a real `master.db` imports |
+| W4.1 | #15 | Python helper venv uses `Scripts\python.exe` and `python` on Windows (`library/import_masterdb.go:510-560`) | merged | `TestHelperDepsInVenv`, `TestHelperReusesExistingVenv` pass; a real `master.db` imports |
 | W4.2 | #16 | File browser offers drives as roots (`api/fs.go:57`) | done | Web UI "add files" can reach `D:\` without `--browse-root` |
 | W4.3 | #17 | USB export does not default to symlinks on Windows (`pdb/writer.go:1482`) | done | Export to a stick works without Developer Mode |
 | W4.4 | #18 | `--interface` usability: Windows adapter names ("Ethernet 3"), list adapters on error | done | Wrong name prints the available ones |
