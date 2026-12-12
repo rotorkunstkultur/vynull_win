@@ -3,7 +3,11 @@
 package library
 
 import (
+	"bytes"
+	"log"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -43,10 +47,16 @@ func TestUnservableOutsideMusicDir(t *testing.T) {
 	lib.FinalizeBulk()
 	lib.Close()
 
-	// The added tracks are still flagged after a restart.
+	// The added tracks are still flagged and warned about after a restart.
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
 	lib = build()
+	log.SetOutput(os.Stderr)
 	defer lib.Close()
 	check(lib, out, true)
+	if !strings.Contains(logged.String(), "3 track(s) outside the music dir") {
+		t.Errorf("no warning after restart: %q", logged.String())
+	}
 
 	// The flag follows the path.
 	moved := filepath.Join(music, "sub", "x.mp3")

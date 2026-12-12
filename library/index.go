@@ -331,6 +331,9 @@ func (l *Library) addTrackLocked(t *Track) uint32 {
 		l.nextID = t.ID + 1
 	}
 
+	// A saved overlay entry carries the flag from its last session: clear it,
+	// so that the track is counted for this one's warning.
+	t.Unservable = false
 	l.flagServableLocked(t)
 	l.tracks = append(l.tracks, t)
 	l.byID[t.ID] = t
