@@ -52,7 +52,7 @@ Use it at your own risk, and back up your rekordbox library before importing any
 
 ## Requirements
 
-- Linux (tested on x86_64)
+- Linux (tested on x86_64), or Windows 10/11 — see [Windows](#windows)
 - Go 1.21+
 - `ffmpeg` in PATH (for audio decoding)
 - Python 3 — **only** to import an encrypted `master.db` or a library-backup
@@ -65,7 +65,7 @@ Use it at your own risk, and back up your rekordbox library before importing any
 
 ### Port 111 (CDJ mode only)
 
-A deck that links to us as a **CDJ-USB source** (`--mode cdj`) finds our NFS mount by
+This applies to Linux; [Windows](#windows) needs no extra setup. A deck that links to us as a **CDJ-USB source** (`--mode cdj`) finds our NFS mount by
 querying the standard RPC portmapper on **UDP 111**, a privileged port (<1024). If we
 can't bind it, browsing still works (that's dbserver-only over TCP) but **track loads
 fail** — the deck can't locate the file server. The deck chooses port 111; we can't
@@ -94,6 +94,94 @@ sudo iptables -t nat -A PREROUTING -i eth1 -p udp --dport 111 -j REDIRECT --to-p
 The Makefile wraps the run commands: `make run MUSIC=<dir>` starts the default
 rekordbox mode, and `make run-cdj MUSIC=<dir>` starts CDJ mode (which needs
 port 111 granted as above).
+
+## Windows
+
+The native Windows port is new and **has not been tested with real decks**.
+Treat everything below as ready to try, not as known to work.
+
+### Install
+
+There is no Windows release yet, so build from source with Go (the version in
+`go.mod`):
+
+```powershell
+go build -o vynull.exe .
+```
+
+`ffmpeg` and `ffprobe` must be in `PATH`, for example after
+`winget install Gyan.FFmpeg` (open a new terminal afterwards).
+
+### Run
+
+`--interface` takes the adapter name Windows shows, such as `Ethernet 3`;
+`Get-NetAdapter` lists them. Quote names with spaces:
+
+```powershell
+.\vynull.exe --interface "Ethernet 3" --web
+.\vynull.exe add "D:\Music"    # from a second terminal
+```
+
+The data directory is `%USERPROFILE%\.vynull`. In the `curl` examples further
+down, type `curl.exe`: in Windows PowerShell, `curl` is another command.
+
+### Firewall
+
+Windows Defender Firewall has to let the decks reach Vynull. In an
+administrator PowerShell, allow the program from the local subnet, with the
+path of your `vynull.exe`:
+
+```powershell
+New-NetFirewallRule -DisplayName "Vynull" -Direction Inbound -Action Allow `
+  -Program "C:\path\to\vynull.exe" -Profile Any -RemoteAddress LocalSubnet
+```
+
+`-Profile Any` covers a direct link to the decks, which Windows usually treats
+as a public network. A rule for the program is simpler than rules for ports,
+because the database server also listens on a port picked at each start:
+
+| Purpose | Inbound ports |
+|---------|---------------|
+| Pro DJ Link | UDP 50000, 50001, 50002 |
+| Database server (dbserver) | TCP 12523 and one dynamic TCP port |
+| NFS: portmapper, mount, files | UDP 50111, UDP 38251, UDP and TCP 2049 |
+| CDJ mode only | UDP 111 |
+| Web UI from another device | TCP 9443 (only with `--listen 0.0.0.0:9443`) |
+
+If you dismissed a firewall prompt for `vynull.exe` earlier, Windows may have
+saved a blocking rule, which wins over the rule above. This lists the rules
+for the program; delete any whose action is `Block`:
+
+```powershell
+Get-NetFirewallApplicationFilter -Program "C:\path\to\vynull.exe" | Get-NetFirewallRule
+```
+
+### CDJ mode
+
+`--mode cdj` needs no administrator rights and no workaround for port 111:
+Windows lets an ordinary program bind it. If the log says port 111 cannot be
+bound, another program holds it; the Linux commands in that warning do not
+apply.
+
+### Differences from Linux
+
+- **Encrypted `master.db` and backup `.zip` import:** the automatic Python
+  setup does not work on Windows yet. Install the package yourself, point
+  `VYNULL_PYTHON` at that Python, and start Vynull from the source folder (it
+  needs `tools\rekordbox_dump.py`):
+
+  ```powershell
+  python -m pip install sqlcipher3
+  $env:VYNULL_PYTHON = python -c "import sys; print(sys.executable)"
+  ```
+
+- **USB export** always copies the audio files, with or without `--copy-files`.
+- **Network shares:** tracks on `\\server\share` paths cannot be served to
+  decks in library mode.
+- **Web UI file browser:** every drive is offered. The API has no password, so
+  with `--listen 0.0.0.0:9443` anyone who can reach it can list folders and
+  audio file names on all of them.
+- **MPRIS now-playing** is a Linux desktop feature and is not available.
 
 ## Quick Start
 
@@ -792,7 +880,7 @@ vynull/
 | (dynamic) | TCP | Database server (OS-assigned ephemeral port) |
 | 50111 | UDP | NFS portmapper |
 | 2049 | UDP | NFS v2 file server |
-| (dynamic) | UDP | NFS mount protocol |
+| 38251 | UDP | NFS mount protocol |
 | 9443 | TCP | HTTP API server |
 
 ### Menu Category Routing
