@@ -37,7 +37,7 @@ The live state of an item (ready, in progress, waiting for a person) is on its i
 | ID | Issue | Item | Status | Done when |
 |---|---|---|---|---|
 | W3.1 | #9 | `api`: `TestRelinkUpdatesPathIndex`, `TestRelinkTrackFileType` (backslash in test JSON, likely test-only) | done | Pass |
-| W3.2 | #10 | `api`: `TestQueuedAnalysisKeepsImportedResult` (untriaged) | todo | Cause known; pass |
+| W3.2 | #10 | `api`: `TestQueuedAnalysisKeepsImportedResult` (test read the BPM before the queue had written it back) | done | Cause known; pass |
 | W3.3 | #11 | `api`: `TestCueAPIFailedDiskWritesAreNotAcknowledgedAndExplicitRetryWorks` (untriaged) | todo | Cause known; pass or skipped on Windows with reason |
 | W3.4 | #12 | `api`: `TestDirSizeMeasuredInBackground` (untriaged) | todo | Cause known; pass |
 | W3.5 | #13 | root: `TestLoggingThroughDlog` (path separator in allowlist) and the `playlists: save` temp-path errors | todo | Pass, no error lines |
