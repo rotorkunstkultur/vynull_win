@@ -91,6 +91,16 @@ func browseRootDefaults(goos string) string {
 	return "--music-dir, your home, " + disks
 }
 
+// checkLeftoverArgs rejects arguments that remain after flag parsing. The flag
+// package stops at the first one, so an unquoted "--interface Ethernet 3" would
+// otherwise serve on "Ethernet" and drop every later flag.
+func checkLeftoverArgs(args []string) error {
+	if len(args) == 0 {
+		return nil
+	}
+	return fmt.Errorf("unexpected argument %q; it and everything after it was not read (put quotes around names containing spaces, such as --interface \"Ethernet 3\")", args[0])
+}
+
 func parseFlags() Config {
 	var cfg Config
 	var deviceNum int
@@ -131,6 +141,10 @@ func parseFlags() Config {
 
 	flag.Usage = printGroupedUsage
 	flag.Parse()
+	if err := checkLeftoverArgs(flag.Args()); err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		os.Exit(1)
+	}
 
 	if *showVersion {
 		fmt.Println("vynull", buildinfo.Get())

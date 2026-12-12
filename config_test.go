@@ -2,7 +2,10 @@
 
 package main
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseBPMRange(t *testing.T) {
 	ok := []struct {
@@ -47,6 +50,21 @@ func TestBrowseRootDefaults(t *testing.T) {
 	} {
 		if got := browseRootDefaults(goos); got != want {
 			t.Errorf("browseRootDefaults(%q) = %q, want %q", goos, got, want)
+		}
+	}
+}
+
+func TestCheckLeftoverArgs(t *testing.T) {
+	if err := checkLeftoverArgs(nil); err != nil {
+		t.Errorf("no arguments: unexpected error: %v", err)
+	}
+	err := checkLeftoverArgs([]string{"3", "--data-dir", "x"})
+	if err == nil {
+		t.Fatal("leftover arguments: want an error")
+	}
+	for _, want := range []string{`"3"`, "quotes", "spaces"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q does not mention %q", err, want)
 		}
 	}
 }
