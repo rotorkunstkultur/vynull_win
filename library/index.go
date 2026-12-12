@@ -82,6 +82,10 @@ type Library struct {
 	// overlay, when set, keeps a library built from a music dir as the
 	// edits made to it (see UseOverlay); the saver then writes that.
 	overlay *overlayState
+	// servedDir is that music dir, the only one decks can load from, and
+	// unserved what is yet to be logged about tracks outside it (served.go).
+	servedDir string
+	unserved  unservedReport
 	// saver writes the track list in the background once dbPath is set
 	// (writer.go).
 	saver *saver.Saver
@@ -327,6 +331,7 @@ func (l *Library) addTrackLocked(t *Track) uint32 {
 		l.nextID = t.ID + 1
 	}
 
+	l.flagServableLocked(t)
 	l.tracks = append(l.tracks, t)
 	l.byID[t.ID] = t
 	l.order[t.ID] = l.seq
@@ -346,6 +351,7 @@ func (l *Library) AddTrack(t *Track) uint32 {
 	id := l.addTrackLocked(t)
 	l.rebuildLists()
 	l.mu.Unlock()
+	l.warnUnservable()
 	l.Save()
 	return id
 }
@@ -367,6 +373,7 @@ func (l *Library) FinalizeBulk() {
 	l.mu.Lock()
 	l.rebuildLists()
 	l.mu.Unlock()
+	l.warnUnservable()
 	l.Save()
 }
 
@@ -664,11 +671,13 @@ func (l *Library) setPath(t *Track, path string) {
 func (l *Library) setPathLocked(t *Track, path string) {
 	l.unindexLocked(l.byPath, pathKey(t.FilePath), t)
 	t.FilePath = path
+	l.flagServableLocked(t)
 	l.indexLocked(l.byPath, pathKey(path), t)
 }
 
 // rewritePaths stores rewrite(FilePath) on every track it changes.
 func (l *Library) rewritePaths(rewrite func(*Track) string) (int, [][2]string) {
+	defer l.warnUnservable() // after the unlock below
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	var changes [][2]string

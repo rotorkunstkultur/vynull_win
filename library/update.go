@@ -28,6 +28,7 @@ func (l *Library) Update(id uint32, fn func(*Track) error) error {
 	if err != nil {
 		return err
 	}
+	l.warnUnservable()
 	l.Save()
 	return nil
 }
@@ -55,6 +56,9 @@ func (l *Library) updateLocked(id uint32, fn func(*Track) error) (names bool, er
 		return false, err
 	}
 	next.ID = id
+	if next.FilePath != t.FilePath {
+		l.flagServableLocked(&next)
+	}
 	names = l.reindexLocked(t, &next)
 	*t = next
 	return names, nil
