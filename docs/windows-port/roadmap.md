@@ -40,6 +40,7 @@ The live state of an item (ready, in progress, waiting for a person) is on its i
 | W3.4 | #12 | `api`: `TestDirSizeMeasuredInBackground` (untriaged) | todo | Cause known; pass |
 | W3.5 | #13 | root: `TestLoggingThroughDlog` (path separator in allowlist) and the `playlists: save` temp-path errors | todo | Pass, no error lines |
 | W3.6 | #14 | `pdb`: `TestPrepareUSBLayoutKeepsCollidingNamesApart` (case-insensitive filesystem) | todo | Pass |
+| W3.7 | #25 | CI: Windows test step fails the job (remove `continue-on-error` in `.github/workflows/ci.yml`) | todo | A failing Windows test makes the `windows` job red |
 
 ## M4: Features and usability
 
