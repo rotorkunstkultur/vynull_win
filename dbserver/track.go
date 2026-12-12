@@ -1005,8 +1005,8 @@ func (h *Handler) handleGetNXS2CuePoints(msg *proto.DBMessage) []*proto.DBMessag
 
 // deckPath is the path a deck gets for the track stored at file: absolute from
 // the export root when the file is under it. A Windows drive path outside the
-// root is sent as rekordbox sends it, "Z:/...", not "/Z:/..." as a rekordbox
-// import stores it.
+// root starts with the drive's letter alone, "/Z/...": no path sent to a deck
+// has a ":" after a drive letter. The NFS server on Windows maps it back.
 func deckPath(file, exportRoot string) string {
 	if file == "" {
 		return ""
@@ -1024,7 +1024,7 @@ func deckPath(file, exportRoot string) string {
 		}
 	}
 	if d := strings.TrimPrefix(p, "/"); isDrivePath(d) {
-		return d
+		return "/" + d[:1] + d[2:]
 	}
 	if !strings.HasPrefix(p, "/") {
 		p = "/" + p

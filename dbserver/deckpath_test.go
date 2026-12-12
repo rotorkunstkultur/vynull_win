@@ -16,15 +16,16 @@ func TestPlaySongInfoPath(t *testing.T) {
 	for _, tc := range []struct {
 		name, root, file, want string
 	}{
-		{"library mode, Windows", "/", `C:\Music\a.mp3`, "C:/Music/a.mp3"},
+		{"library mode, Windows", "/", `C:\Music\a.mp3`, "/C/Music/a.mp3"},
 		{"music dir, Windows", `C:\Music`, `C:\Music\a.mp3`, "/a.mp3"},
 		{"music dir, trailing separator", `C:\Music\`, `C:\Music\sub\a.mp3`, "/sub/a.mp3"},
 		{"music dir is a drive", `C:\`, `C:\Music\a.mp3`, "/Music/a.mp3"},
 		{"music dir, mixed separators", "C:/Music", `C:\Music\a.mp3`, "/a.mp3"},
 		{"music dir, other case", `c:\music`, `C:\Music\a.mp3`, "/a.mp3"},
-		{"beside the music dir", `C:\Music`, `C:\Music2\a.mp3`, "C:/Music2/a.mp3"},
-		{"other drive", `C:\Music`, `D:\Music\a.mp3`, "D:/Music/a.mp3"},
-		{"imported drive path", "/", "/Z:/Music/a.mp3", "Z:/Music/a.mp3"},
+		{"beside the music dir", `C:\Music`, `C:\Music2\a.mp3`, "/C/Music2/a.mp3"},
+		{"other drive", `C:\Music`, `D:\Music\a.mp3`, "/D/Music/a.mp3"},
+		{"imported drive path", "/", "/Z:/Music/a.mp3", "/Z/Music/a.mp3"},
+		{"imported drive path, no slash", "/", "C:/Music/a.mp3", "/C/Music/a.mp3"},
 		{"library mode, Linux", "/", "/music/a.mp3", "/music/a.mp3"},
 		{"music dir, Linux", "/music", "/music/a.mp3", "/a.mp3"},
 		{"Linux names keep their case", "/Music", "/music/a.mp3", "/music/a.mp3"},

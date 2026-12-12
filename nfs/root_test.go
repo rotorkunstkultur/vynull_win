@@ -35,14 +35,25 @@ func writeFile(t *testing.T, path string) {
 	}
 }
 
+// deckForm is the path a deck gets for path in library mode: a Windows drive
+// is its letter alone.
+func deckForm(path string) string {
+	p := filepath.ToSlash(path)
+	if v := filepath.VolumeName(path); len(v) == 2 {
+		p = "/" + v[:1] + p[2:]
+	}
+	return p
+}
+
 // TestReadByAbsolutePath reads a file under the library-mode root "/" by the
-// path a deck gets for it: "C:/…/a.mp3" on Windows, "/…/a.mp3" elsewhere.
+// path a deck gets for it: "/C/…/a.mp3" on Windows, "/…/a.mp3" elsewhere.
 func TestReadByAbsolutePath(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "Music", "a.mp3")
 	writeFile(t, path)
 	c := testClient(t, "/")
-	if got, err := c.ReadFile("/C/", filepath.ToSlash(path)); err != nil || string(got) != "audio" {
-		t.Errorf("read %s: %q, %v", filepath.ToSlash(path), got, err)
+	deck := deckForm(path)
+	if got, err := c.ReadFile("/C/", deck); err != nil || string(got) != "audio" {
+		t.Errorf("read %s: %q, %v", deck, got, err)
 	}
 }
 
