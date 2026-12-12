@@ -53,7 +53,7 @@ The live state of an item (ready, in progress, waiting for a person) is on its i
 | W4.3 | #17 | USB export does not default to symlinks on Windows (`pdb/writer.go:1482`) | done | Export to a stick works without Developer Mode |
 | W4.4 | #18 | `--interface` usability: Windows adapter names ("Ethernet 3"), list adapters on error | done | Wrong name prints the available ones |
 | W4.5 | #19 | Rekordbox import keeps `C:/…` paths usable when the files are local | merged | Imported library plays without relinking |
-| W4.6 | #20 | README: Windows section (ffmpeg, firewall rules for the link, NFS and dbserver ports, CDJ mode needs no port-111 workaround) | todo | Section merged |
+| W4.6 | #20 | README: Windows section (ffmpeg, firewall rules for the link, NFS and dbserver ports, CDJ mode needs no port-111 workaround) | done | Section merged |
 | W4.7 | #44 | USB export options still offer symlinks on Windows (flag help, README, web UI) | todo | None of them promises symlinks on Windows |
 | W4.8 | #46 | `--browse-root` help names the Windows default roots (`config.go`) | todo | `-help` describes each system's defaults correctly |
 | W4.9 | #49 | Unquoted `--interface` name with spaces silently picks another adapter (`config.go`) | todo | Leftover arguments are an error that says to quote the name |
