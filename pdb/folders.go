@@ -39,8 +39,12 @@ func BuildFolderTree(tracks []*Track, musicRoot string) (*FolderNode, []*FolderN
 		// Get the path relative to musicRoot.
 		// Tree paths use "/" and are walked with package path: filepath.Dir
 		// never gets above a Windows drive or share root. A drive stays as
-		// the top folder, so equal directories on two drives stay apart.
+		// the top folder, so equal directories on two drives stay apart,
+		// named by its letter alone: a deck never gets "C:".
 		relPath := strings.TrimLeft(filepath.ToSlash(t.FilePath), "/")
+		if len(relPath) > 2 && relPath[1] == ':' && relPath[2] == '/' {
+			relPath = relPath[:1] + relPath[2:]
+		}
 		// Strip "Contents/" prefix if present (from USB layout).
 		if strings.HasPrefix(relPath, "Contents/") {
 			relPath = relPath[len("Contents/"):]

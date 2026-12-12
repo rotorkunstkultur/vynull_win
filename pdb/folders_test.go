@@ -16,8 +16,8 @@ func TestBuildFolderTreeRoots(t *testing.T) {
 	}{
 		{name: "absolute", file: "/home/dj/a.mp3", want: []string{"home", "dj"}},
 		{name: "doubled leading slash", file: "//nas/music/a.mp3", want: []string{"nas", "music"}},
-		{name: "drive, forward slashes", file: "C:/Music/a.mp3", want: []string{"C:", "Music"}},
-		{name: "drive", file: `C:\Music\a.mp3`, windowsOnly: true, want: []string{"C:", "Music"}},
+		{name: "drive, forward slashes", file: "C:/Music/a.mp3", want: []string{"C", "Music"}},
+		{name: "drive", file: `C:\Music\a.mp3`, windowsOnly: true, want: []string{"C", "Music"}},
 		{name: "share", file: `\\nas\music\a.mp3`, windowsOnly: true, want: []string{"nas", "music"}},
 	}
 	for _, c := range cases {

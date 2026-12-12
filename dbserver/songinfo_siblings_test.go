@@ -30,8 +30,9 @@ func siblingsFixture() *Handler {
 }
 
 // Play Song Info (0x2102) carries the track's comment, rekordbox's key ID,
-// and a Windows drive path as rekordbox sends it (link-spec
-// SONG_INFO_SIBLINGS_ORACLE, "Play Song Info rows").
+// and a Windows drive path. rekordbox sends it as "Z:/..." (link-spec
+// SONG_INFO_SIBLINGS_ORACLE, "Play Song Info rows"); here the drive is its
+// letter alone, which a Windows NFS server resolves.
 func TestPlaySongInfoRows(t *testing.T) {
 	h := siblingsFixture()
 	h.Handle(&proto.DBMessage{TxID: 1, Type: 0x2102, Args: []proto.DBArg{proto.ArgI32(0x01020401), proto.ArgI32(10001)}})
@@ -42,8 +43,8 @@ func TestPlaySongInfoRows(t *testing.T) {
 	if rows[3].Label1 != "comment-1" {
 		t.Errorf("comment row = %q, want comment-1", rows[3].Label1)
 	}
-	if rows[4].Label1 != "Z:/tracks/link-export-fixture/fixture-01.wav" {
-		t.Errorf("path row = %q, want the drive path without a leading slash", rows[4].Label1)
+	if rows[4].Label1 != "/Z/tracks/link-export-fixture/fixture-01.wav" {
+		t.Errorf("path row = %q, want the drive letter without a colon", rows[4].Label1)
 	}
 	if rows[6].ID != 5001 || rows[6].Label1 != "Am" {
 		t.Errorf("key row = %d %q, want 5001 Am", rows[6].ID, rows[6].Label1)

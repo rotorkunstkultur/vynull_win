@@ -9,12 +9,13 @@ import "path/filepath"
 //
 // The root "/" (library mode, filepath.Clean'ed to `\`) stands for the whole
 // machine, as it does on Linux. Windows has no single directory above its
-// drives, so a drive letter looked up in it is that drive: a deck asks for
-// "C:/Music/a.mp3" as "C:", "Music", "a.mp3".
+// drives, so a single letter looked up in it is that drive: a deck asks for
+// "/C/Music/a.mp3" as "C", "Music", "a.mp3".
 func childPath(root, dir, name string) (string, bool) {
 	if root == `\` {
-		if dir == root && len(name) == 2 && filepath.VolumeName(name) == name {
-			return name + `\`, true
+		if dir == root && len(name) == 1 && filepath.VolumeName(name+":") != "" &&
+			(name[0]|0x20) >= 'a' && (name[0]|0x20) <= 'z' {
+			return name + `:\`, true
 		}
 		return filepath.Join(dir, name), true
 	}
