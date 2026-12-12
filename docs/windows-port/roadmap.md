@@ -65,4 +65,5 @@ The live state of an item (ready, in progress, waiting for a person) is on its i
 | W5.1 | #21 | Rekordbox mode on real decks: announce, browse, load, play, cues, waveforms | todo | Deck model + firmware recorded in the session file |
 | W5.2 | #22 | CDJ mode (UDP 111) on real decks | todo | Same |
 | W5.3 | #23 | Windows Firewall: first-run behaviour and the exact rules needed | merged | Documented in README |
-| W5.4 | #24 | `windows/amd64` artefact in `release.yml` and `nightly.yml` | todo | A release carries `vynull-…-windows-amd64.zip` |
+| W5.4 | #24 | `windows/amd64` artefact in `release.yml` and `nightly.yml` | merged | A release carries `vynull-…-windows-amd64.zip` |
+| W5.5 | #56 | README: download the Windows zip | blocked | The README describes downloading the Windows zip |
