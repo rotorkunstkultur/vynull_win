@@ -101,7 +101,7 @@ const fileCacheIdleTTL = 30 * time.Second
 
 // fileCache keeps audio files open across the hundreds of small NFS READs a
 // track load generates, which opened, stat'ed and closed the file on every
-// one.
+// one. On Windows the server does not use it (see openForRead).
 //
 // Files are only ever closed by the idle sweeper, never by a reader, so an
 // *os.File handed out by get is safe to ReadAt without holding any lock
@@ -138,7 +138,7 @@ func (c *fileCache) get(path string) (*os.File, error) {
 
 	// Open outside the lock: on a slow stick this can block, and holding the
 	// lock would serialise every other file's reads behind it.
-	f, err := os.Open(path)
+	f, err := openShared(path)
 	if err != nil {
 		return nil, err
 	}
@@ -696,14 +696,13 @@ func (s *Server) nfsRead(hdr *rpcHeader) []byte {
 		return w.bytes()
 	}
 
-	// Reuse a cached open handle (see fileCache). The handle is owned by the
-	// cache: do not Close it.
-	f, err := s.files.get(path)
+	f, release, err := s.files.openForRead(path)
 	if err != nil {
 		w := buildRPCReply(hdr.XID)
 		w.putU32(nfsIO)
 		return w.bytes()
 	}
+	defer release()
 
 	data := make([]byte, count)
 	n, err := f.ReadAt(data, int64(offset))
