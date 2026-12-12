@@ -96,7 +96,7 @@ type traktorPlaylists struct {
 }
 
 type traktorNode struct {
-	Type     string           `xml:"TYPE,attr"` // "FOLDER" or "PLAYLIST"
+	Type     string           `xml:"TYPE,attr"` // "FOLDER", "PLAYLIST" or "SMARTLIST"
 	Name     string           `xml:"NAME,attr"`
 	Subnodes []traktorNode    `xml:"SUBNODES>NODE"`
 	Playlist *traktorPlaylist `xml:"PLAYLIST"`
@@ -189,9 +189,10 @@ func importTraktorNML(lib *Library, nmlPath string, remap PathRemap) (*ImportBun
 	}
 
 	// The root node is Traktor's "$ROOT" wrapper; import its children directly.
-	imports := make([]PlaylistImport, 0, len(doc.Playlists.Root.Subnodes))
-	for i := range doc.Playlists.Root.Subnodes {
-		imports = append(imports, traktorNodeToImport(&doc.Playlists.Root.Subnodes[i], idMap))
+	imports := traktorNodesToImport(doc.Playlists.Root.Subnodes, "", idMap, res)
+	if len(res.SmartPlaylistsSkipped) > 0 {
+		dlog.Infof("import: skipped %d Traktor smart playlist(s), their search queries are not supported: %q",
+			len(res.SmartPlaylistsSkipped), res.SmartPlaylistsSkipped)
 	}
 	res.PlaylistsTotal = countTraktorPlaylists(doc.Playlists.Root.Subnodes)
 
@@ -329,23 +330,37 @@ func openKeyName(s string) string {
 	return traktorKeyNames[ring+(root+7*(n-1))%12]
 }
 
-func traktorNodeToImport(n *traktorNode, idMap map[string]uint32) PlaylistImport {
-	if strings.EqualFold(n.Type, "FOLDER") {
-		pi := PlaylistImport{Name: n.Name, IsFolder: true}
-		for i := range n.Subnodes {
-			pi.Children = append(pi.Children, traktorNodeToImport(&n.Subnodes[i], idMap))
+// isTraktorSmartlist reports whether a node is a smart playlist. It holds a
+// search query instead of entries, and the query language isn't translated.
+func isTraktorSmartlist(n *traktorNode) bool {
+	return strings.EqualFold(n.Type, "SMARTLIST")
+}
+
+// traktorNodesToImport converts sibling folders and playlists. Smart playlists
+// are left out rather than imported as empty ones, and are added to res under
+// their folder path, which is prefix.
+func traktorNodesToImport(nodes []traktorNode, prefix string, idMap map[string]uint32, res *ImportResult) []PlaylistImport {
+	var out []PlaylistImport
+	for i := range nodes {
+		n := &nodes[i]
+		if isTraktorSmartlist(n) {
+			res.SmartPlaylistsSkipped = append(res.SmartPlaylistsSkipped, prefix+n.Name)
+			continue
 		}
-		return pi
-	}
-	pi := PlaylistImport{Name: n.Name}
-	if n.Playlist != nil {
-		for _, e := range n.Playlist.Rows {
-			if id, ok := idMap[e.PrimaryKey.Key]; ok {
-				pi.TrackIDs = append(pi.TrackIDs, id)
+		pi := PlaylistImport{Name: n.Name}
+		if strings.EqualFold(n.Type, "FOLDER") {
+			pi.IsFolder = true
+			pi.Children = traktorNodesToImport(n.Subnodes, prefix+n.Name+"/", idMap, res)
+		} else if n.Playlist != nil {
+			for _, e := range n.Playlist.Rows {
+				if id, ok := idMap[e.PrimaryKey.Key]; ok {
+					pi.TrackIDs = append(pi.TrackIDs, id)
+				}
 			}
 		}
+		out = append(out, pi)
 	}
-	return pi
+	return out
 }
 
 func countTraktorPlaylists(nodes []traktorNode) int {
@@ -353,7 +368,7 @@ func countTraktorPlaylists(nodes []traktorNode) int {
 	for i := range nodes {
 		if strings.EqualFold(nodes[i].Type, "FOLDER") {
 			n += countTraktorPlaylists(nodes[i].Subnodes)
-		} else {
+		} else if !isTraktorSmartlist(&nodes[i]) {
 			n++
 		}
 	}
