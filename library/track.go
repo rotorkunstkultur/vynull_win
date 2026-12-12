@@ -110,6 +110,11 @@ type Track struct {
 	DetectedBPM    float64 `json:"detected_bpm,omitempty"`
 	BeatPhaseShift int     `json:"beat_phase_shift,omitempty"`
 
+	// GridBPM and GridAnchorMs are a beat grid from an imported library: its
+	// tempo, and the position of one downbeat. GridBPM is 0 if there is none.
+	GridBPM      float64 `json:"grid_bpm,omitempty"`
+	GridAnchorMs float64 `json:"grid_anchor_ms,omitempty"`
+
 	// AnalysisLocked protects a hand-corrected grid: while set, the daemon
 	// refuses calls that would re-run analysis or rewrite the beat grid for
 	// this track, and will not auto/re-analyze it (serving the existing grid

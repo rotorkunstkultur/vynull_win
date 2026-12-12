@@ -100,6 +100,7 @@ type Result struct {
 	CacheVersion     int // must match cacheVersion or result is stale
 	BPM              float64
 	Duration         uint16    // seconds
+	DurationMs       float64   // the decoded length, unrounded; 0 in imports and older cache entries
 	KeyCamelot       string    // e.g., "8A", "11B"
 	KeyStandard      string    // e.g., "Am", "Eb"
 	Artwork          []byte    // JPEG artwork data
@@ -123,6 +124,11 @@ type Result struct {
 	GridDetected     bool      // the grid came from our own beat detection (not an imported ANLZ grid)
 	GridOffsetMs     float64   // the user grid offset (GridOffset) this detected grid was built/shifted with
 	Imported         bool      // parsed from rekordbox's ANLZ files at import, not produced by our analysis
+
+	// LibraryGridBPM and LibraryGridAnchorMs record the imported library grid
+	// this result's beats were made from (see Store.LibraryGrid); 0 if none.
+	LibraryGridBPM      float64
+	LibraryGridAnchorMs float64
 
 	// TempoMinBPM / TempoMaxBPM record the --bpm-range setting this result was
 	// analyzed under (0 = the default dance window). The cache treats a result
@@ -198,6 +204,12 @@ type Store struct {
 	// Set once at startup, before any analysis is requested.
 	Importer func(trackID uint32, filePath string) *Result
 
+	// LibraryGrid, when set, returns the beat grid a track brought from an
+	// imported library: its tempo and the position of one downbeat, or a 0
+	// tempo if it has none. Set once at startup, before any analysis is
+	// requested.
+	LibraryGrid func(trackID uint32) (bpm, anchorMs float64)
+
 	// OnAnalyzed, when set, writes a result back to its track (the library
 	// row, the artwork it found): called once for every request the queue
 	// finishes with a result, however many requests joined it. Set once at
@@ -235,7 +247,7 @@ func (s *Store) Get(trackID uint32) *Result {
 	s.mu.Unlock()
 
 	if r != nil {
-		return s.alignGridOffset(trackID, r)
+		return s.align(trackID, r)
 	}
 
 	// Try loading from disk cache.
@@ -247,7 +259,7 @@ func (s *Store) Get(trackID uint32) *Result {
 			s.mu.Unlock()
 			s.incCached()
 			dlog.Infof("analysis-cache: loaded track %d from disk", trackID)
-			return cached
+			return s.align(trackID, cached)
 		}
 	}
 
@@ -273,9 +285,10 @@ func (s *Store) keeps(trackID uint32) bool {
 // isImported reports whether a cached result came from rekordbox's own ANLZ
 // files rather than our analysis. Imports set Imported; results cached since
 // version 30, before that flag existed, are recognised by a grid that is
-// neither detected nor hand-edited, which only an import produces.
+// neither detected, hand-edited nor from a library, which only an import
+// produces.
 func (r *Result) isImported() bool {
-	return r.Imported || (r.CacheVersion >= 30 && !r.GridDetected && !r.GridEdited && len(r.Beats) > 0)
+	return r.Imported || (r.CacheVersion >= 30 && !r.GridDetected && !r.GridEdited && r.LibraryGridBPM == 0 && len(r.Beats) > 0)
 }
 
 // alignGridOffset returns r shifted to the current grid offset, replacing the
@@ -380,7 +393,7 @@ func (s *Store) LoadStale(trackID uint32) *Result {
 	filePath := s.pathMap[trackID]
 	s.mu.RUnlock()
 	if r != nil {
-		return s.alignGridOffset(trackID, r)
+		return s.align(trackID, r)
 	}
 	if s.cacheDir == "" || filePath == "" {
 		return nil
@@ -397,7 +410,7 @@ func (s *Store) LoadStale(trackID uint32) *Result {
 	s.mu.Lock()
 	s.putLocked(trackID, &res)
 	s.mu.Unlock()
-	return s.alignGridOffset(trackID, &res)
+	return s.align(trackID, &res)
 }
 
 // Set stores an analysis result for a track. If a user-edited beat grid was
@@ -442,6 +455,12 @@ func (s *Store) SetIfAbsent(trackID uint32, r *Result) bool {
 }
 
 func (s *Store) set(trackID uint32, r *Result, onlyIfAbsent bool) bool {
+	// Looked up before s.mu is taken: the lookups go to the library.
+	var bpm, anchorMs float64
+	var libraryGrid bool
+	if r != nil {
+		bpm, anchorMs, libraryGrid = s.pendingGrid(trackID, r)
+	}
 	s.mu.Lock()
 	if onlyIfAbsent && s.results[trackID] != nil {
 		s.mu.Unlock()
@@ -457,6 +476,10 @@ func (s *Store) set(trackID uint32, r *Result, onlyIfAbsent bool) bool {
 		r.BeatGridPQT2 = nil
 		delete(s.gridCarry, filePath)
 		dlog.Infof("analysis-cache: re-applied user-edited beat grid for track %d after re-analysis", trackID)
+	}
+	// In place, like a carried edit, so that the caller sees the stored grid.
+	if libraryGrid && !r.GridEdited {
+		setGrid(r, bpm, anchorMs)
 	}
 	s.putLocked(trackID, r)
 	s.mu.Unlock()
@@ -734,6 +757,7 @@ func AnalyzeTrackContext(ctx context.Context, filePath string) (*Result, error) 
 	r := &Result{
 		CacheVersion: cacheVersion,
 		Duration:     uint16(float64(len(samples)) / float64(AnalysisRate)),
+		DurationMs:   float64(len(samples)) * 1000 / float64(AnalysisRate),
 		Artwork:      ExtractArtwork(filePath),
 	}
 	beatResult, err := analyzeGridInto(ctx, r, samples, filePath)
@@ -763,6 +787,7 @@ func Reanalyze(filePath string, existing *Result, parts ReanalyzeParts) (*Result
 	r := &clone
 	r.CacheVersion = cacheVersion
 	r.Duration = uint16(float64(len(samples)) / float64(AnalysisRate))
+	r.DurationMs = float64(len(samples)) * 1000 / float64(AnalysisRate)
 	r.WaveLeadMs = DecodeLeadMs(filePath)
 
 	switch parts {
@@ -817,6 +842,7 @@ func analyzeGridInto(ctx context.Context, r *Result, samples []float32, filePath
 	r.Phrases = phrases
 	r.TempoMinBPM, r.TempoMaxBPM = TempoRange()
 	r.GridDetected, r.GridOffsetMs = true, GridOffset() // DetectBeats applied the offset
+	r.LibraryGridBPM, r.LibraryGridAnchorMs = 0, 0      // the store applies it again
 	return beatResult, nil
 }
 
