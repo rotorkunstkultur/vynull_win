@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -504,31 +505,50 @@ func countPlaylists2(nodes []PlaylistImport) int {
 // environment runMasterDBDump provisions on demand (sqlcipher3 is pip-only
 // and must not pollute the system python).
 
+// systemPython is the name of the Python 3 interpreter on PATH. Windows
+// installs (python.org, scoop, the Store) provide "python"; "python3" is often
+// absent there or only the Store stub.
+func systemPython() string {
+	if runtime.GOOS == "windows" {
+		return "python"
+	}
+	return "python3"
+}
+
+// venvPython is the interpreter inside venvDir, where `python -m venv` puts it.
+func venvPython(venvDir string) string {
+	if runtime.GOOS == "windows" {
+		return filepath.Join(venvDir, "Scripts", "python.exe")
+	}
+	return filepath.Join(venvDir, "bin", "python3")
+}
+
 // helperPython returns a python3 interpreter able to run tools/rekordbox_dump.py.
 //
 // Resolution order:
 //  1. VYNULL_PYTHON env var (explicit override, used verbatim)
-//  2. system python3, if it can already import sqlcipher3
+//  2. system python (see systemPython), if it can already import sqlcipher3
 //  3. a dedicated venv under the state dir, created on demand with sqlcipher3
 //     installed (provisioning is skipped when the marker file exists)
 func helperPython(venvDir string) (string, error) {
 	if override := os.Getenv("VYNULL_PYTHON"); override != "" {
 		return override, nil
 	}
-	if _, err := exec.LookPath("python3"); err != nil {
-		return "", fmt.Errorf("python3 not found in PATH (required for master.db import)")
+	name := systemPython()
+	if _, err := exec.LookPath(name); err != nil {
+		return "", fmt.Errorf("%s not found in PATH (Python 3 is required for master.db import)", name)
 	}
 	const probe = "import sqlcipher3"
-	if err := exec.Command("python3", "-c", probe).Run(); err == nil {
-		return "python3", nil
+	if err := exec.Command(name, "-c", probe).Run(); err == nil {
+		return name, nil
 	}
 	if err := ensureHelperVenv(venvDir); err != nil {
 		return "", err
 	}
-	return filepath.Join(venvDir, "bin", "python3"), nil
+	return venvPython(venvDir), nil
 }
 
-// ensureHelperVenv creates venvDir (a fresh python3 venv) and pip-installs
+// ensureHelperVenv creates venvDir (a fresh Python 3 venv) and pip-installs
 // sqlcipher3 into it, unless a previous run already left the marker file.
 // The marker is written only after the install is verified by an import probe.
 func ensureHelperVenv(venvDir string) error {
@@ -536,9 +556,9 @@ func ensureHelperVenv(venvDir string) error {
 	if _, err := os.Stat(marker); err == nil {
 		return nil
 	}
-	py, err := exec.Command("python3", "-c", "import sys; print(sys.executable)").Output()
+	py, err := exec.Command(systemPython(), "-c", "import sys; print(sys.executable)").Output()
 	if err != nil {
-		return fmt.Errorf("locate python3: %w", err)
+		return fmt.Errorf("locate %s: %w", systemPython(), err)
 	}
 	if err := os.MkdirAll(venvDir, 0o755); err != nil {
 		return fmt.Errorf("create helper venv dir: %w", err)
@@ -549,7 +569,7 @@ func ensureHelperVenv(venvDir string) error {
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("create helper venv %s: %w (stderr: %s)", venvDir, err, strings.TrimSpace(stderr.String()))
 	}
-	venvPy := filepath.Join(venvDir, "bin", "python3")
+	venvPy := venvPython(venvDir)
 	cmd = exec.Command(venvPy, "-m", "pip", "--quiet", "install", "sqlcipher3")
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {

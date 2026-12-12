@@ -5,21 +5,20 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
 // helperDepsInVenv verifies the python bootstrap resolves a venv python that
 // can import sqlcipher3, creating one under t.TempDir() when none exists yet.
 func TestHelperDepsInVenv(t *testing.T) {
-	if _, err := exec.LookPath("python3"); err != nil {
-		t.Skip("python3 not available")
+	if _, err := exec.LookPath(systemPython()); err != nil {
+		t.Skip("python not available")
 	}
 	venv := filepath.Join(t.TempDir(), "venv")
 	if err := ensureHelperVenv(venv); err != nil {
 		t.Fatalf("ensureHelperVenv: %v", err)
 	}
-	out, err := exec.Command(filepath.Join(venv, "bin", "python3"),
+	out, err := exec.Command(venvPython(venv),
 		"-c", "import sqlcipher3; print(sqlcipher3.__file__)").CombinedOutput()
 	if err != nil {
 		t.Fatalf("venv python cannot import sqlcipher3: %v (%s)", err, out)
@@ -29,8 +28,8 @@ func TestHelperDepsInVenv(t *testing.T) {
 // helperReusesExistingVenv: a second call on an already-provisioned venv must
 // be a cheap no-op (no reinstall) and still yield a working interpreter.
 func TestHelperReusesExistingVenv(t *testing.T) {
-	if _, err := exec.LookPath("python3"); err != nil {
-		t.Skip("python3 not available")
+	if _, err := exec.LookPath(systemPython()); err != nil {
+		t.Skip("python not available")
 	}
 	venv := filepath.Join(t.TempDir(), "venv")
 	if err := ensureHelperVenv(venv); err != nil {
@@ -77,17 +76,17 @@ func TestHelperVenvOverrideEnv(t *testing.T) {
 // helperSkipsInstallWhenDepsPresent: a system python that already imports
 // sqlcipher3 is used as-is (no venv built).
 func TestHelperSkipsInstallWhenDepsPresent(t *testing.T) {
-	if _, err := exec.LookPath("python3"); err != nil {
-		t.Skip("python3 not available")
+	if _, err := exec.LookPath(systemPython()); err != nil {
+		t.Skip("python not available")
 	}
-	if err := exec.Command("python3", "-c", "import sqlcipher3").Run(); err != nil {
+	if err := exec.Command(systemPython(), "-c", "import sqlcipher3").Run(); err != nil {
 		t.Skip("system python3 lacks sqlcipher3; bootstrap path covered by TestHelperDepsInVenv")
 	}
 	py, err := helperPython(t.TempDir())
 	if err != nil {
 		t.Fatalf("helperPython: %v", err)
 	}
-	if !strings.HasSuffix(py, "python3") {
-		t.Errorf("helperPython = %q, want a python3 path", py)
+	if py != systemPython() {
+		t.Errorf("helperPython = %q, want the system python", py)
 	}
 }
