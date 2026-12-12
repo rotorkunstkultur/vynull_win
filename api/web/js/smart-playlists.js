@@ -1208,6 +1208,17 @@ function openImportRekordboxDialog() {
       lab.style.opacity = on ? '' : '0.4';
     });
   };
+  // Collections found on the server's machine, by format id. An empty path
+  // field is filled with the current format's one, and emptied again when the
+  // format changes, unless the user has edited it.
+  let detected = {};
+  let offered = '';
+  const offerDetected = () => {
+    if (offered && pathInput.value === offered) pathInput.value = '';
+    offered = '';
+    const found = detected[curFormat.id];
+    if (found && !pathInput.value) pathInput.value = offered = found;
+  };
   // Apply the chosen format: key field, path placeholder, hint, and which
   // Include options the format can provide.
   const applyFormat = (fmt) => {
@@ -1220,6 +1231,7 @@ function openImportRekordboxDialog() {
       lab.style.display = lab.getAttribute('data-src').split(',').includes(fmt.id) ? '' : 'none';
     });
     syncIncludeDeps();
+    offerDetected();
   };
   // Select a system: highlight its tab, render its Format radios (only when it
   // has more than one), and apply its first format.
@@ -1242,6 +1254,10 @@ function openImportRekordboxDialog() {
   incAnalysisCb.onchange = syncIncludeDeps;
   selectSystem(SYSTEMS[0]);
   pathInput.focus();
+  fetch('/api/import/detect')
+    .then(r => r.ok ? r.json() : {})
+    .then(found => { detected = found; offerDetected(); })
+    .catch(() => {}); // only a convenience: the path can still be typed
 
   goBtn.onclick = async () => {
     const path = pathInput.value.trim();

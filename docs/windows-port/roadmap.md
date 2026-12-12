@@ -61,6 +61,7 @@ The live state of an item (ready, in progress, waiting for a person) is on its i
 | W4.10 | #71 | Traktor import with a path remap duplicates tracks on re-import (also rekordbox XML and `master.db`) | done | Test imports the same NML twice with a remap and gets the same track IDs |
 | W4.11 | #64 | Traktor import does not understand Open Key values (`8m`, `1d`) | done | Test imports Open Key values and gets the right key |
 | W4.16 | #67 | A quoted import path from Explorer's "Copy as path" is not found (`api/imports.go`) | done | Test imports a quoted path |
+| W4.17 | #68 | Find Traktor's `collection.nml` automatically (`api/import_detect.go`) | done | The dialog offers the newest collection.nml on Windows |
 
 ## M5: Hardware validation and release
 
