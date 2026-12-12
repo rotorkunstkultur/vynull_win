@@ -40,7 +40,7 @@ function openExportModal(presetSource, presetLabel) {
         <label class="export-label">Audio files</label>
         <div class="export-radios">
           <label><input type="radio" name="copy_files" value="true" checked> Copy (slow, portable)</label>
-          <label><input type="radio" name="copy_files" value="false"> Symlink (fast, in-place)</label>
+          <label><input type="radio" name="copy_files" value="false"> Symlink (fast, in-place; a Windows server copies)</label>
         </div>
       </div>
       <div class="export-row">

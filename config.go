@@ -103,7 +103,7 @@ func parseFlags() Config {
 	flag.StringVar(&cfg.DeviceName, "device-name", "", "device name broadcast to CDJs")
 	flag.StringVar(&mode, "mode", "rekordbox", "emulation mode: rekordbox or cdj")
 	flag.StringVar(&cfg.GenerateDir, "generate", "", "generate Rekordbox USB structure at this path (no server)")
-	flag.BoolVar(&cfg.GenerateCopy, "copy-files", false, "copy files when generating (default: symlink)")
+	flag.BoolVar(&cfg.GenerateCopy, "copy-files", false, "copy files when generating (default: symlink; Windows always copies)")
 	flag.BoolVar(&cfg.LazyAnalysis, "lazy-analysis", false, "analyze tracks on-demand when CDJs request them (fast startup)")
 	flag.BoolVar(&cfg.Transcode, "transcode", false, "transcode FLAC/WAV/AIFF to MP3 for CDJ playback")
 	flag.StringVar(&cfg.DataDir, "data-dir", "", "directory for cached analysis/settings (default: ~/.vynull)")
