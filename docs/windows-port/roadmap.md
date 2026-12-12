@@ -31,6 +31,7 @@ The live state of an item (ready, in progress, waiting for a person) is on its i
 | W2.1 | #7 | NFS UDP read loop must not exit on a non-timeout error (`nfs/server.go:376-385`); confirm Windows "connection reset" behaviour | merged | Loop survives an injected read error; test added |
 | W2.2 | #8 | NFS file cache blocks rename/delete of open files (`nfs/server.go:142`) | merged | `TestReadAfterFileReplaced` and the five TempDir-cleanup failures in `nfs` pass |
 | W2.3 | #35 | NFS LOOKUP misdecodes one-character and non-BMP names (`nfs/server.go`, `nfsLookup`) | merged | NFS client test looks up a one-character name and a name with a non-BMP character |
+| W2.4 | #58 | NFS TCP accept loop stops on any accept error (`nfs/server.go`, `serveTCP`) | merged | Loop survives an injected accept error; test added |
 
 ## M3: Windows tests green
 
