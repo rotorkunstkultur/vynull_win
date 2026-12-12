@@ -110,6 +110,19 @@ func main() {
 		return
 	}
 
+	// Resolve the interface before the log is redirected and the library is
+	// scanned, so a wrong name fails at once and on the terminal.
+	var iface *netutil.InterfaceInfo
+	if cfg.GenerateDir == "" {
+		var err error
+		iface, err = netutil.ResolveInterface(cfg.Interface)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "error: resolving interface: %v\n\n", err)
+			printInterfaces(os.Stderr)
+			os.Exit(1)
+		}
+	}
+
 	// Log destination while serving:
 	//   --log-file PATH  → append to that file (TUI or headless)
 	//   TUI (default)    → an auto temp file, since the TUI owns the terminal
@@ -262,11 +275,6 @@ func main() {
 			log.Fatalf("%v", err)
 		}
 		return
-	}
-
-	iface, err := netutil.ResolveInterface(cfg.Interface)
-	if err != nil {
-		log.Fatalf("resolving interface: %v", err)
 	}
 
 	dlog.Infof("using interface %s: ip=%s mac=%s broadcast=%s",
