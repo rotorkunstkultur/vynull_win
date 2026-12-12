@@ -156,9 +156,9 @@ func importTraktorNML(lib *Library, nmlPath string, remap PathRemap) (*ImportBun
 	// with Traktor's "/:" separators) rather than a numeric ID, so index by it.
 	idMap := make(map[string]uint32, len(doc.Collection.Tracks))
 	var cues []ImportedCue
-	paths, unmounted := traktorPaths(doc.Collection.Tracks, remap)
+	paths, others := traktorPaths(doc.Collection.Tracks, remap)
 	lib.moveImported(paths, remap)
-	lib.moveUnmounted(paths, unmounted, remap)
+	lib.moveOthers(paths, others, remap)
 	placed := map[uint32]bool{}
 	for i := range doc.Collection.Tracks {
 		t := &doc.Collection.Tracks[i]
@@ -280,55 +280,57 @@ func traktorExternalVolumes(entries []traktorEntry) map[string]bool {
 	return external
 }
 
-// traktorPaths returns the path of each entry, before the remap. For an entry on
-// an external volume, unmounted has the path without "/Volumes/<name>", which is
-// what earlier imports stored. A remap written for that form still applies: the
-// entry then has that form as its path.
-func traktorPaths(entries []traktorEntry, remap PathRemap) (paths, unmounted []string) {
+// traktorPaths returns the path of each entry, before the remap. An entry on an
+// external volume can also be stored under a second path, which others has: the
+// one without "/Volumes/<name>", as earlier imports wrote it. A remap written
+// for that form still applies: the two then change places.
+func traktorPaths(entries []traktorEntry, remap PathRemap) (paths, others []string) {
 	external := traktorExternalVolumes(entries)
 	paths = make([]string, len(entries))
-	unmounted = make([]string, len(entries))
+	others = make([]string, len(entries))
 	for i := range entries {
 		loc := entries[i].Location
 		path := traktorLocationToPath(loc, external)
 		if external[loc.Volume] && path != "" {
-			short := traktorLocationToPath(loc, nil)
-			if remap.Apply(path) == path && remap.Apply(short) != short {
-				path = short
-			} else {
-				unmounted[i] = short
+			other := traktorLocationToPath(loc, nil)
+			if remap.Apply(path) == path && remap.Apply(other) != other {
+				path, other = other, path
 			}
+			others[i] = other
 		}
 		paths[i] = path
 	}
-	return paths, unmounted
+	return paths, others
 }
 
-// moveUnmounted moves the tracks an earlier import stored without their
-// "/Volumes/<name>" to where this import puts them, so that it finds them. A
-// track stays if its file exists, or if another entry has its path. paths and
-// unmounted are as traktorPaths returns them.
-func (l *Library) moveUnmounted(paths, unmounted []string, remap PathRemap) {
+// moveOthers moves the tracks stored under an entry's second path to where this
+// import puts the entry, so that it finds them. A track stays if another entry
+// has its path. One without "/Volumes/<name>" also stays if its file exists, as
+// it may not be from the external volume. paths and others are as traktorPaths
+// returns them.
+func (l *Library) moveOthers(paths, others []string, remap PathRemap) {
 	claimed := map[*Track]bool{}
 	for _, path := range paths {
 		if t := l.TrackByPath(remap.Apply(path)); t != nil {
 			claimed[t] = true
 		}
 	}
-	for i, short := range unmounted {
-		if short == "" {
+	for i, other := range others {
+		if other == "" {
 			continue
 		}
 		to := remap.Apply(paths[i])
 		if l.TrackByPath(to) != nil {
 			continue
 		}
-		t := l.TrackByPath(remap.Apply(short))
+		t := l.TrackByPath(remap.Apply(other))
 		if t == nil || claimed[t] {
 			continue
 		}
-		if _, err := os.Stat(t.FilePath); !errors.Is(err, fs.ErrNotExist) {
-			continue
+		if !strings.HasPrefix(other, "/Volumes/") {
+			if _, err := os.Stat(t.FilePath); !errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
 		}
 		claimed[t] = true
 		l.setPath(t, to)

@@ -295,6 +295,7 @@ func TestImportTraktorExternalVolumeAgain(t *testing.T) {
 	}{
 		{"no remap", "/vynull-gone/a.mp3", PathRemap{}, "/Volumes/USB/vynull-gone/a.mp3"},
 		{"remap without the volume", "D:/x/a.mp3", PathRemap{From: "/vynull-gone/", To: "D:/x/"}, "D:/x/a.mp3"},
+		{"remap without the volume, after an import with it", "/Volumes/USB/vynull-gone/a.mp3", PathRemap{From: "/vynull-gone/", To: "D:/x/"}, "D:/x/a.mp3"},
 		{"remap with the volume", "/vynull-gone/a.mp3", PathRemap{From: "/Volumes/USB/", To: "E:/"}, "E:/vynull-gone/a.mp3"},
 	} {
 		lib := NewLibrary(nil, nil)
@@ -312,14 +313,14 @@ func TestImportTraktorExternalVolumeAgain(t *testing.T) {
 // another entry has.
 func TestImportTraktorExternalVolumeKeepsOtherTracks(t *testing.T) {
 	// The temp dir is under Users on Windows, which would make its volume the
-	// boot volume, so the paths are given to moveUnmounted directly.
+	// boot volume, so the paths are given to moveOthers directly.
 	local := filepath.Join(t.TempDir(), "a.mp3")
 	if err := os.WriteFile(local, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	lib := NewLibrary(nil, nil)
 	lib.AddTrack(&Track{FilePath: local})
-	lib.moveUnmounted([]string{"/Volumes/USB/a.mp3"}, []string{local}, PathRemap{})
+	lib.moveOthers([]string{"/Volumes/USB/a.mp3"}, []string{local}, PathRemap{})
 	if lib.TrackByPath(local) == nil {
 		t.Errorf("a track with a file moved: %q", trackPaths(lib))
 	}
