@@ -125,7 +125,7 @@ func (traktorImporter) Import(lib *Library, o ImportOptions) (*ImportBundle, err
 	if !o.WantTracks {
 		return &ImportBundle{}, nil
 	}
-	return ImportTraktorNML(lib, o.Path)
+	return importTraktorNML(lib, o.Path, o.Remap)
 }
 
 // ImportTraktorNML imports a Traktor collection.nml. Cues (hot cues, memory
@@ -133,6 +133,10 @@ func (traktorImporter) Import(lib *Library, o ImportOptions) (*ImportBundle, err
 // the api/imports.go applier already consumes; Traktor has no MyTags or
 // per-track colours, so the bundle's Tags/Colors are always nil.
 func ImportTraktorNML(lib *Library, nmlPath string) (*ImportBundle, error) {
+	return importTraktorNML(lib, nmlPath, PathRemap{})
+}
+
+func importTraktorNML(lib *Library, nmlPath string, remap PathRemap) (*ImportBundle, error) {
 	data, err := os.ReadFile(nmlPath)
 	if err != nil {
 		return nil, fmt.Errorf("read nml: %w", err)
@@ -157,9 +161,9 @@ func ImportTraktorNML(lib *Library, nmlPath string) (*ImportBundle, error) {
 			res.TracksSkipped++
 			continue
 		}
+		existing, path := lib.importMatch(path, remap)
 		track := traktorEntryToLibrary(t, path)
 
-		existing := lib.TrackByPath(path)
 		var id uint32
 		if existing != nil {
 			lib.UpdateBulk(existing.ID, func(dst *Track) error { mergeTrack(dst, track); return nil })

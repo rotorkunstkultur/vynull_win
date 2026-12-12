@@ -207,6 +207,10 @@ func nodeToImport(n *rbxmlNode, idMap map[string]uint32) PlaylistImport {
 // export had the "Add MyTag to Comments" preference enabled); the fourth
 // is the track colour labels resolved from each TRACK's Colour attribute.
 func ImportRekordboxXML(lib *Library, xmlPath string) (*ImportBundle, error) {
+	return importRekordboxXML(lib, xmlPath, PathRemap{})
+}
+
+func importRekordboxXML(lib *Library, xmlPath string, remap PathRemap) (*ImportBundle, error) {
 	data, err := os.ReadFile(xmlPath)
 	if err != nil {
 		return nil, fmt.Errorf("read xml: %w", err)
@@ -229,6 +233,7 @@ func ImportRekordboxXML(lib *Library, xmlPath string) (*ImportBundle, error) {
 			res.TracksSkipped++
 			continue
 		}
+		existing, path := lib.importMatch(path, remap)
 		track := xmlTrackToLibrary(&t, path)
 
 		// MyTags ride inside the Comments field when the user enabled
@@ -237,7 +242,6 @@ func ImportRekordboxXML(lib *Library, xmlPath string) (*ImportBundle, error) {
 		tags, cleaned := extractMyTags(track.Comment)
 		track.Comment = cleaned
 
-		existing := lib.TrackByPath(path)
 		var id uint32
 		if existing != nil {
 			lib.UpdateBulk(existing.ID, func(dst *Track) error { mergeTrack(dst, track); return nil })

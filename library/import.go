@@ -52,7 +52,9 @@ type ImportOptions struct {
 	Key          string
 	WantTracks   bool
 	WantSettings bool
-	Progress     func(msg string)
+	// Remap rewrites the source's path prefix on every imported track.
+	Remap    PathRemap
+	Progress func(msg string)
 }
 
 func (o ImportOptions) note(msg string) {

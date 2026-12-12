@@ -261,11 +261,15 @@ func (t MasterDBTag) isCategory() bool { return t.IsCategory || t.ParentID == "r
 // and cues, plus Assets carrying each track's ANLZ + artwork paths (relative to
 // the backup's share/ root) for the caller to import.
 func ImportRekordboxMasterDB(lib *Library, dbPath, key string) (*ImportBundle, error) {
+	return importRekordboxMasterDB(lib, dbPath, key, PathRemap{})
+}
+
+func importRekordboxMasterDB(lib *Library, dbPath, key string, remap PathRemap) (*ImportBundle, error) {
 	dump, err := runMasterDBDump(dbPath, key)
 	if err != nil {
 		return nil, err
 	}
-	return ImportMasterDBDump(lib, dump)
+	return importMasterDBDump(lib, dump, remap)
 }
 
 // ImportMasterDBDump builds the library from an already-decoded master.db dump
@@ -274,6 +278,10 @@ func ImportRekordboxMasterDB(lib *Library, dbPath, key string) (*ImportBundle, e
 // conformance server loading a --fixture-json — can reuse it without re-running
 // the Python helper.
 func ImportMasterDBDump(lib *Library, dump *MasterDBDump) (*ImportBundle, error) {
+	return importMasterDBDump(lib, dump, PathRemap{})
+}
+
+func importMasterDBDump(lib *Library, dump *MasterDBDump, remap PathRemap) (*ImportBundle, error) {
 	res := &ImportResult{TracksTotal: len(dump.Tracks)}
 	idMap := make(map[string]uint32, len(dump.Tracks)) // rekordbox ContentID → library Track.ID
 	var colors []ColorImport
@@ -288,8 +296,8 @@ func ImportMasterDBDump(lib *Library, dump *MasterDBDump) (*ImportBundle, error)
 			res.TracksSkipped++
 			continue
 		}
+		existing, path := lib.importMatch(path, remap)
 		track := masterDBToLibrary(&t, path)
-		existing := lib.TrackByPath(path)
 		var id uint32
 		if existing != nil {
 			lib.UpdateBulk(existing.ID, func(dst *Track) error { mergeTrack(dst, track); return nil })

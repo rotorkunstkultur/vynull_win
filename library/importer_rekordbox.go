@@ -29,7 +29,7 @@ func (rekordboxXMLImporter) Import(lib *Library, o ImportOptions) (*ImportBundle
 	if !o.WantTracks {
 		return &ImportBundle{}, nil
 	}
-	return ImportRekordboxXML(lib, o.Path)
+	return importRekordboxXML(lib, o.Path, o.Remap)
 }
 
 // --- rekordbox master.db ---
@@ -44,7 +44,7 @@ func (rekordboxDBImporter) Import(lib *Library, o ImportOptions) (*ImportBundle,
 	b := &ImportBundle{}
 	if o.WantTracks {
 		var err error
-		b, err = ImportRekordboxMasterDB(lib, o.Path, o.Key)
+		b, err = importRekordboxMasterDB(lib, o.Path, o.Key, o.Remap)
 		if err != nil {
 			return nil, err
 		}
@@ -91,7 +91,7 @@ func (rekordboxBackupImporter) Import(lib *Library, o ImportOptions) (*ImportBun
 	b := &ImportBundle{}
 	if o.WantTracks {
 		o.note("Reading rekordbox database…")
-		b, err = ImportRekordboxMasterDB(lib, dbPath, o.Key)
+		b, err = importRekordboxMasterDB(lib, dbPath, o.Key, o.Remap)
 		if err != nil {
 			os.RemoveAll(tmp)
 			return nil, err

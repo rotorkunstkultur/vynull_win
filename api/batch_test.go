@@ -235,7 +235,7 @@ func TestImportMasterCuesPerTrack(t *testing.T) {
 		{TrackID: 1, HotCue: 0, TimeMs: 400, LoopMs: 800},
 	}}
 	rec := httptest.NewRecorder()
-	s.applyImportBundle(rec, bundle, importInclude{Cues: true}, "", "")
+	s.applyImportBundle(rec, bundle, importInclude{Cues: true}, library.PathRemap{})
 	var res library.ImportResult
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
 		t.Fatalf("result %s: %v", rec.Body, err)

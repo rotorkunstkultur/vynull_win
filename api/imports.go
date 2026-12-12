@@ -166,11 +166,18 @@ func (s *Server) handleImportRekordbox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Optional path-prefix remap (e.g. "Z:/Music/" → "/media/usb/Music/").
+	var remap library.PathRemap
+	if req.RemapFrom != "" && req.RemapTo != "" {
+		remap = library.PathRemap{From: req.RemapFrom, To: req.RemapTo}
+	}
+
 	bundle, err := imp.Import(s.Library, library.ImportOptions{
 		Path:         req.Path,
 		Key:          key,
 		WantTracks:   incTracks,
 		WantSettings: incSettings && s.Settings != nil,
+		Remap:        remap,
 		Progress:     s.importPhase,
 	})
 	if err != nil {
@@ -187,7 +194,7 @@ func (s *Server) handleImportRekordbox(w http.ResponseWriter, r *http.Request) {
 		Tracks: incTracks, Playlists: incPlaylists, Tags: incTags, Analysis: incAnalysis,
 		Artwork: incArtwork, Cues: incCues, Settings: incSettings,
 		Lock: req.LockAnalysis == nil || *req.LockAnalysis,
-	}, req.RemapFrom, req.RemapTo)
+	}, remap)
 }
 
 // importInclude selects which categories of an import to materialize.
@@ -201,7 +208,7 @@ type importInclude struct {
 // audio files, and writes the JSON summary. Split out of handleImportRekordbox
 // so the dispatch stays small; the body is otherwise unchanged from when it ran
 // inline.
-func (s *Server) applyImportBundle(w http.ResponseWriter, bundle *library.ImportBundle, inc importInclude, remapFrom, remapTo string) {
+func (s *Server) applyImportBundle(w http.ResponseWriter, bundle *library.ImportBundle, inc importInclude, remap library.PathRemap) {
 	incTracks, incPlaylists, incTags := inc.Tracks, inc.Playlists, inc.Tags
 	incAnalysis, incArtwork, incCues, incSettings := inc.Analysis, inc.Artwork, inc.Cues, inc.Settings
 	result := bundle.Result
@@ -218,12 +225,11 @@ func (s *Server) applyImportBundle(w http.ResponseWriter, bundle *library.Import
 		result = &library.ImportResult{}
 	}
 
-	// Optional path-prefix remap (e.g. "Z:/Music/" → "/media/usb/Music/").
-	// Applied after import so it covers tracks added in *this* import as
-	// well as any already present with the matching prefix.
-	if remapFrom != "" && remapTo != "" {
-		n, _ := s.Library.RemapPaths(remapFrom, remapTo)
-		dlog.Infof("import: remapped %d track paths %q -> %q", n, remapFrom, remapTo)
+	// The importer remapped what it read; this covers the tracks already in
+	// the library that have the matching prefix.
+	if remap != (library.PathRemap{}) {
+		n, _ := s.Library.RemapImported(remap)
+		dlog.Infof("import: remapped %d other track paths %q -> %q", n, remap.From, remap.To)
 	}
 
 	s.Library.Save()

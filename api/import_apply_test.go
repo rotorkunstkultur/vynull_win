@@ -23,7 +23,7 @@ func TestImportApplyKeysAndMissing(t *testing.T) {
 	lib.AddTrack(&library.Track{ID: 2, FilePath: filepath.Join(dir, "gone.mp3"), Key: "8A"})
 	s := &Server{Library: lib}
 	rec := httptest.NewRecorder()
-	s.applyImportBundle(rec, &library.ImportBundle{}, importInclude{Tracks: true}, "", "")
+	s.applyImportBundle(rec, &library.ImportBundle{}, importInclude{Tracks: true}, library.PathRemap{})
 	var res library.ImportResult
 	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
 		t.Fatalf("result %s: %v", rec.Body, err)
