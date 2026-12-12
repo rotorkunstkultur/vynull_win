@@ -39,3 +39,14 @@ func TestParseBPMRange(t *testing.T) {
 		}
 	}
 }
+
+func TestBrowseRootDefaults(t *testing.T) {
+	for goos, want := range map[string]string{
+		"linux":   "--music-dir, your home, /media, /mnt, /run/media",
+		"windows": "--music-dir, your home, every drive",
+	} {
+		if got := browseRootDefaults(goos); got != want {
+			t.Errorf("browseRootDefaults(%q) = %q, want %q", goos, got, want)
+		}
+	}
+}
