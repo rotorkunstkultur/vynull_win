@@ -337,6 +337,16 @@ func main() {
 		t := lib.Track(id)
 		return t != nil && t.AnalysisLocked
 	})
+	// A grid from an imported library (a Traktor grid marker) replaces the
+	// detected one.
+	analysisStore.LibraryGrid = func(id uint32) (bpm, anchorMs float64) {
+		if lib != nil {
+			if t := lib.Track(id); t != nil {
+				return t.GridBPM, t.GridAnchorMs
+			}
+		}
+		return 0, 0
+	}
 	// "N tracks" in the analysis status line reports the library size (not just
 	// how many analyses are loaded).
 	analysisStore.TotalTracksFn = func() int {
