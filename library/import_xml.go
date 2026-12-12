@@ -125,7 +125,10 @@ type ImportResult struct {
 	CuesImported     int // hot/memory cue points imported from ANLZ cue lists
 	SettingsImported int // rekordbox MYSETTING/MYSETTING2/DJMMYSETTING/DEVSETTING files merged (zip only)
 	FilesMissing     int // imported tracks whose audio file doesn't exist locally (unplayable)
-	Errors           []string
+	// SmartPlaylistsSkipped names the smart playlists left out because their
+	// rules can't be translated (Traktor), each as "Folder/Name".
+	SmartPlaylistsSkipped []string
+	Errors                []string
 }
 
 // PlaylistImport is the public, resolved form of a rekordbox playlist

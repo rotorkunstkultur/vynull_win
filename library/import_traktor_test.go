@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -197,5 +198,44 @@ func TestImportTraktorOpenKey(t *testing.T) {
 		if tr.Key != want {
 			t.Errorf("%s: key %q, want %q", path, tr.Key, want)
 		}
+	}
+}
+
+// A smart playlist has a search query instead of tracks. It must be reported as
+// skipped, not imported as an empty playlist.
+func TestImportTraktorSkipsSmartPlaylists(t *testing.T) {
+	nml := filepath.Join(t.TempDir(), "collection.nml")
+	smart := func(name string) string {
+		return `<NODE TYPE="SMARTLIST" NAME="` + name + `"><SMARTLIST UUID="1">
+			<SEARCH_EXPRESSION VERSION="1" QUERY="$GENRE % &quot;house&quot;"></SEARCH_EXPRESSION>
+		</SMARTLIST></NODE>`
+	}
+	doc := `<NML VERSION="19"><COLLECTION ENTRIES="0"></COLLECTION><PLAYLISTS>
+		<NODE TYPE="FOLDER" NAME="$ROOT"><SUBNODES COUNT="3">` + smart("House") + `
+			<NODE TYPE="FOLDER" NAME="Gigs"><SUBNODES COUNT="2">` + smart("Recent") + `
+				<NODE TYPE="PLAYLIST" NAME="Peak"><PLAYLIST ENTRIES="0"></PLAYLIST></NODE>
+			</SUBNODES></NODE>
+			<NODE TYPE="PLAYLIST" NAME="Warmup"><PLAYLIST ENTRIES="0"></PLAYLIST></NODE>
+		</SUBNODES></NODE>
+	</PLAYLISTS></NML>`
+	if err := os.WriteFile(nml, []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := importTraktorNML(NewLibrary(nil, nil), nml, PathRemap{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"House", "Gigs/Recent"}; !slices.Equal(bundle.Result.SmartPlaylistsSkipped, want) {
+		t.Errorf("skipped=%q want %q", bundle.Result.SmartPlaylistsSkipped, want)
+	}
+	if bundle.Result.PlaylistsTotal != 2 {
+		t.Errorf("playlists total=%d want 2", bundle.Result.PlaylistsTotal)
+	}
+	got := bundle.Playlists
+	if len(got) != 2 || got[0].Name != "Gigs" || got[1].Name != "Warmup" {
+		t.Fatalf("top-level nodes: %+v", got)
+	}
+	if kids := got[0].Children; len(kids) != 1 || kids[0].Name != "Peak" {
+		t.Errorf("Gigs children: %+v", kids)
 	}
 }
