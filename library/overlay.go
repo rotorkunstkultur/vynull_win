@@ -50,12 +50,13 @@ type baseTrack struct {
 
 // overlayFields maps the JSON name of each Track field an overlay records to
 // its index: every field but the ID, which the path stands for, and the
-// artwork and file-presence state, which are found again when needed. (The
+// artwork, file-presence and servability state, which are found again when
+// needed. (The
 // music dir's artwork is loaded under the export's own artwork IDs, which a
 // fresh export can renumber, so a recorded artwork ID could point at another
 // cover; extracting again finds the cached copy by its content.)
 var overlayFields = func() map[string]int {
-	skip := map[string]bool{"id": true, "art_id": true, "art_checked": true, "file_missing": true}
+	skip := map[string]bool{"id": true, "art_id": true, "art_checked": true, "file_missing": true, "unservable": true}
 	out := map[string]int{}
 	t := reflect.TypeFor[Track]()
 	for i := range t.NumField() {
@@ -85,6 +86,12 @@ func (l *Library) UseOverlay(path, musicDir string) {
 		byRel[rel] = t.ID
 	}
 	o := &overlayState{path: path, base: base}
+	l.mu.Lock()
+	l.servedDir = musicDir
+	for _, t := range l.tracks {
+		l.flagServableLocked(t)
+	}
+	l.mu.Unlock()
 
 	var f overlayFile
 	if data, err := os.ReadFile(path); err == nil {
