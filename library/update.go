@@ -65,8 +65,8 @@ func (l *Library) updateLocked(id uint32, fn func(*Track) error) (names bool, er
 // sorted name lists need rebuilding once next is in place.
 func (l *Library) reindexLocked(t, next *Track) (names bool) {
 	if t.FilePath != next.FilePath {
-		l.unindexLocked(l.byPath, t.FilePath, t)
-		l.indexLocked(l.byPath, next.FilePath, t)
+		l.unindexLocked(l.byPath, pathKey(t.FilePath), t)
+		l.indexLocked(l.byPath, pathKey(next.FilePath), t)
 	}
 	for _, f := range []struct {
 		idx      map[string][]*Track

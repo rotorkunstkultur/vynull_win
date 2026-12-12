@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -45,7 +46,7 @@ type Library struct {
 	byID     map[uint32]*Track
 	order    map[uint32]uint64   // track ID -> when it was added; index lists keep this order
 	seq      uint64              // next order value
-	byPath   map[string][]*Track // the tracks with each file path (usually one)
+	byPath   map[string][]*Track // the tracks with each file path (usually one), by pathKey
 	byArtist map[string][]*Track
 	byAlbum  map[string][]*Track
 	byGenre  map[string][]*Track
@@ -210,7 +211,8 @@ func NewLibrary(tracks []*Track, artwork *ArtworkCache) *Library {
 		lib.byID[t.ID] = t
 		lib.order[t.ID] = lib.seq
 		lib.seq++
-		lib.byPath[t.FilePath] = append(lib.byPath[t.FilePath], t)
+		k := pathKey(t.FilePath)
+		lib.byPath[k] = append(lib.byPath[k], t)
 		if t.ID >= lib.nextID {
 			lib.nextID = t.ID + 1
 		}
@@ -327,7 +329,7 @@ func (l *Library) addTrackLocked(t *Track) uint32 {
 	l.byID[t.ID] = t
 	l.order[t.ID] = l.seq
 	l.seq++
-	l.indexLocked(l.byPath, t.FilePath, t)
+	l.indexLocked(l.byPath, pathKey(t.FilePath), t)
 	l.indexNameLocked(l.byArtist, t.Artist, t)
 	l.indexNameLocked(l.byAlbum, t.Album, t)
 	l.indexNameLocked(l.byGenre, t.Genre, t)
@@ -394,7 +396,7 @@ func (l *Library) RemoveTracks(ids []uint32) int {
 	// New slices, not in-place deletes: callers may hold the old ones.
 	l.tracks = slices.DeleteFunc(slices.Clone(l.tracks), leaving)
 	for t, id := range gone {
-		l.unindexLocked(l.byPath, t.FilePath, t)
+		l.unindexLocked(l.byPath, pathKey(t.FilePath), t)
 		l.unindexNameLocked(l.byArtist, t.Artist, t)
 		l.unindexNameLocked(l.byAlbum, t.Album, t)
 		l.unindexNameLocked(l.byGenre, t.Genre, t)
@@ -591,12 +593,17 @@ func (l *Library) rebuildLists() {
 	l.genres = sortedKeys(genreSet)
 }
 
+// pathKey is the form file paths are compared in: "/" separated, so that on
+// Windows a track is found however its path is written. On other systems it
+// is the path itself.
+func pathKey(path string) string { return filepath.ToSlash(path) }
+
 // TrackByPath finds a track by its file path, or nil. If several tracks have
 // the path, it returns the one added first.
 func (l *Library) TrackByPath(path string) *Track {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
-	if ts := l.byPath[path]; len(ts) > 0 {
+	if ts := l.byPath[pathKey(path)]; len(ts) > 0 {
 		return ts[0]
 	}
 	return nil
@@ -611,11 +618,11 @@ func (l *Library) RemapPaths(from, to string) (int, [][2]string) {
 	defer l.mu.Unlock()
 	var changes [][2]string
 	for _, t := range l.tracks {
-		if strings.HasPrefix(t.FilePath, from) {
+		if strings.HasPrefix(pathKey(t.FilePath), pathKey(from)) {
 			old := t.FilePath
-			l.unindexLocked(l.byPath, old, t)
-			t.FilePath = to + strings.TrimPrefix(t.FilePath, from)
-			l.indexLocked(l.byPath, t.FilePath, t)
+			l.unindexLocked(l.byPath, pathKey(old), t)
+			t.FilePath = to + t.FilePath[len(from):]
+			l.indexLocked(l.byPath, pathKey(t.FilePath), t)
 			changes = append(changes, [2]string{old, t.FilePath})
 		}
 	}

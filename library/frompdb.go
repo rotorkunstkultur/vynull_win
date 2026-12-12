@@ -12,7 +12,8 @@ import (
 // FromPDB builds a Library over a served rekordbox export: the same track
 // IDs the decks see (the PDB's), rekordbox's own fields (titles, keys,
 // tempos, ratings, colours, play counts, dates, ANLZ paths) and category
-// IDs, and absolute file paths under musicDir. The dbserver serves the
+// IDs, and absolute file paths under musicDir, with "/" on every system (the
+// form the decks are sent, and one Windows opens too). The dbserver serves the
 // export from it, as it serves any library. Serving a USB must keep the web
 // UI/API and the decks in ONE track-ID space — with a separately scanned
 // library the two sides number the same files independently, so a
@@ -21,7 +22,7 @@ import (
 func FromPDB(tracks []*pdb.Track, musicDir string) *Library {
 	out := make([]*Track, 0, len(tracks))
 	for _, t := range tracks {
-		abs := filepath.Join(musicDir, filepath.FromSlash(t.FilePath))
+		abs := filepath.ToSlash(filepath.Join(musicDir, filepath.FromSlash(t.FilePath)))
 		var added time.Time
 		if t.DateAdded != "" {
 			added, _ = time.Parse("2006-01-02", t.DateAdded)
