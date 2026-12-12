@@ -339,10 +339,27 @@ func (s *Server) listenUDP(ctx context.Context, port int, handler func(*rpcHeade
 	s.serveUDP(ctx, conn, handler, duplicate, concurrent)
 }
 
-// serveUDP answers RPC requests arriving on conn until ctx ends or a read
-// fails. duplicate sends each reply twice; concurrent answers each request in
+// udpConn is the part of *net.UDPConn that serveUDP uses, so that a test can
+// make reads fail.
+type udpConn interface {
+	LocalAddr() net.Addr
+	SetReadDeadline(time.Time) error
+	ReadFromUDP([]byte) (int, *net.UDPAddr, error)
+	WriteToUDP([]byte, *net.UDPAddr) (int, error)
+}
+
+// The pause after a failed read starts at udpRetryMin and doubles up to
+// udpRetryMax while reads keep failing.
+const (
+	udpRetryMin = 5 * time.Millisecond
+	udpRetryMax = time.Second
+)
+
+// serveUDP answers RPC requests arriving on conn until ctx ends or conn is
+// closed. Any other read error is logged and the read retried, so that one bad
+// read does not leave the port unanswered until restart. duplicate sends each reply twice; concurrent answers each request in
 // its own goroutine (the replies are matched to requests by their XID).
-func (s *Server) serveUDP(ctx context.Context, conn *net.UDPConn, handler func(*rpcHeader) []byte, duplicate, concurrent bool) {
+func (s *Server) serveUDP(ctx context.Context, conn udpConn, handler func(*rpcHeader) []byte, duplicate, concurrent bool) {
 	port := conn.LocalAddr().(*net.UDPAddr).Port
 	answer := func(req []byte, addr *net.UDPAddr) {
 		resp := s.dispatchRPC(req, handler)
@@ -364,6 +381,7 @@ func (s *Server) serveUDP(ctx context.Context, conn *net.UDPConn, handler func(*
 	}
 
 	buf := make([]byte, 65536)
+	var retry time.Duration
 	for {
 		select {
 		case <-ctx.Done():
@@ -379,11 +397,18 @@ func (s *Server) serveUDP(ctx context.Context, conn *net.UDPConn, handler func(*
 			}
 			if errors.Is(err, net.ErrClosed) {
 				dlog.Debugf("nfs udp %d read error: %v", port, err) // closed at shutdown
-			} else {
-				dlog.Warnf("nfs udp %d read error: %v", port, err)
+				return
 			}
-			return
+			dlog.Warnf("nfs udp %d read error: %v", port, err)
+			retry = min(max(2*retry, udpRetryMin), udpRetryMax)
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(retry):
+			}
+			continue
 		}
+		retry = 0
 
 		if dlog.Enabled(dlog.Trace) {
 			dlog.Tracef("nfs udp %d: recv %d bytes from %s\n%s", port, n, addr, hex.Dump(buf[:min(n, 80)]))
