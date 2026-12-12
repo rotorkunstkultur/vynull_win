@@ -21,7 +21,7 @@ func (r PathRemap) Apply(path string) string {
 	if from == "" || to == "" || !strings.HasPrefix(key, from) {
 		return path
 	}
-	if strings.HasPrefix(to, from) && strings.HasPrefix(key, to) {
+	if len(to) > len(from) && strings.HasPrefix(to, from) && strings.HasPrefix(key, to) {
 		return path
 	}
 	return r.To + path[len(r.From):]

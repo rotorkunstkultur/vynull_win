@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/vynulldev/vynull/internal/dlog"
 	"github.com/vynulldev/vynull/internal/saver"
@@ -593,10 +595,27 @@ func (l *Library) rebuildLists() {
 	l.genres = sortedKeys(genreSet)
 }
 
-// pathKey is the form file paths are compared in: "/" separated, so that on
-// Windows a track is found however its path is written. On other systems it
-// is the path itself.
-func pathKey(path string) string { return filepath.ToSlash(path) }
+// pathKey is the form file paths are compared in: "/" separated, and for a
+// drive path ("C:\...") without regard to case, so that on Windows a track is
+// found however its path is written. On other systems it is the path itself.
+// A key has the same length as its path: the remaps cut a path where its key's
+// prefix ends.
+func pathKey(path string) string {
+	key := filepath.ToSlash(path)
+	// Only Windows has volume names.
+	if vol := filepath.VolumeName(path); len(vol) != 2 || vol[1] != ':' {
+		return key
+	}
+	b := []byte(key)
+	for i, r := range key {
+		// Upper case, as NTFS compares. A letter whose upper case is encoded
+		// in another number of bytes stays as it is.
+		if u := unicode.ToUpper(r); u != r && utf8.RuneLen(u) == utf8.RuneLen(r) {
+			utf8.EncodeRune(b[i:], u)
+		}
+	}
+	return string(b)
+}
 
 // TrackByPath finds a track by its file path, or nil. If several tracks have
 // the path, it returns the one added first.
