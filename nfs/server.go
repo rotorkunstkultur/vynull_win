@@ -349,11 +349,11 @@ type udpConn interface {
 	WriteToUDP([]byte, *net.UDPAddr) (int, error)
 }
 
-// The pause after a failed read starts at udpRetryMin and doubles up to
-// udpRetryMax while reads keep failing.
+// The pause after a failed read or accept starts at retryMin and doubles up to
+// retryMax while they keep failing.
 const (
-	udpRetryMin = 5 * time.Millisecond
-	udpRetryMax = time.Second
+	retryMin = 5 * time.Millisecond
+	retryMax = time.Second
 )
 
 // serveUDP answers RPC requests arriving on conn until ctx ends or conn is
@@ -401,7 +401,7 @@ func (s *Server) serveUDP(ctx context.Context, conn udpConn, handler func(*rpcHe
 				return
 			}
 			dlog.Warnf("nfs udp %d read error: %v", port, err)
-			retry = min(max(2*retry, udpRetryMin), udpRetryMax)
+			retry = min(max(2*retry, retryMin), retryMax)
 			select {
 			case <-ctx.Done():
 				return
@@ -435,17 +435,35 @@ func (s *Server) listenTCP(ctx context.Context, port int, handler func(*rpcHeade
 		ln.Close()
 	}()
 
+	s.serveTCP(ctx, ln, handler)
+}
+
+// serveTCP answers RPC connections arriving on ln until ctx ends or ln is
+// closed. Any other accept error (no free file descriptors, say) is logged and
+// the accept retried, as serveUDP does with reads.
+func (s *Server) serveTCP(ctx context.Context, ln net.Listener, handler func(*rpcHeader) []byte) {
+	port := ln.Addr().(*net.TCPAddr).Port
+	var retry time.Duration
 	for {
 		conn, err := ln.Accept()
 		if err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			if errors.Is(err, net.ErrClosed) {
+				dlog.Debugf("nfs tcp %d accept error: %v", port, err)
+				return
+			}
+			dlog.Warnf("nfs tcp %d accept error: %v", port, err)
+			retry = min(max(2*retry, retryMin), retryMax)
 			select {
 			case <-ctx.Done():
 				return
-			default:
-				dlog.Errorf("nfs tcp accept %d: %v", port, err)
-				return
+			case <-time.After(retry):
 			}
+			continue
 		}
+		retry = 0
 		go s.handleTCPConn(ctx, conn, handler)
 	}
 }
