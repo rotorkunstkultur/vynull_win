@@ -3,11 +3,12 @@
 package api
 
 import (
+	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/vynulldev/vynull/library"
@@ -27,10 +28,7 @@ func TestRelinkTrackFileType(t *testing.T) {
 	lib.AddTrack(&library.Track{ID: 1, Title: "T", FilePath: filepath.Join(dir, "old.mp3"), FileType: "mp3"})
 	s := &Server{Library: lib}
 	relink := func(path string) int {
-		rec := httptest.NewRecorder()
-		s.handleTrackPath(rec, httptest.NewRequest(http.MethodPut, "/api/tracks/1/path",
-			strings.NewReader(`{"path":"`+path+`"}`)))
-		return rec.Code
+		return putTrackPath(s, path).Code
 	}
 
 	if code := relink(aif); code != http.StatusOK {
@@ -46,4 +44,13 @@ func TestRelinkTrackFileType(t *testing.T) {
 	if got := lib.Track(1); got.FilePath != aif || got.FileType != "aiff" {
 		t.Errorf("a refused relink changed the track: %q %q", got.FilePath, got.FileType)
 	}
+}
+
+// putTrackPath relinks track 1, encoding the path so that Windows separators
+// survive the JSON body.
+func putTrackPath(s *Server, path string) *httptest.ResponseRecorder {
+	body, _ := json.Marshal(map[string]string{"path": path})
+	rec := httptest.NewRecorder()
+	s.handleTrackPath(rec, httptest.NewRequest(http.MethodPut, "/api/tracks/1/path", bytes.NewReader(body)))
+	return rec
 }
